@@ -92,3 +92,34 @@ test('random start enters all six chapters directly and persists a sampled branc
  const routes=['quake','air','tsunami','typhoon','military','cyber'];
  const original=Math.random;try{routes.forEach((route,i)=>{Math.random=()=>(i+.5)/6;const h=harness();h.click('[data-route=random]');assert.equal(h.state.route,route);assert.equal(h.nodes.get('dialog').open,false);if(EXPANDED_ROUTES.includes(route))assert.ok([0,1].includes(h.state.chapter.variant));});}finally{Math.random=original;}
 });
+
+test('completed typhoon save is backfilled once, and both branches survive replay',()=>{
+ const old=journey('typhoon',0,{prepared:true});
+ const h=harness(JSON.stringify(old.state),{standalone:true});
+ const records=()=>JSON.parse(h.store.get('together-safe-completions-v1'));
+ assert.equal(records().length,1);
+ assert.ok(records()[0].notes.includes('有家庭聯絡約定'));
+ h.click('#records-end');
+ assert.match(h.nodes.get('dialog-content').innerHTML,/颱風來臨 · 已完成 1／2/);
+ h.click('#records-back');
+ assert.equal(records().length,1);
+ h.click('#other-typhoon');
+ assert.equal(h.state.chapter.variant,1);
+ assert.equal(h.state.ended,false);
+ reach(h,'door');h.click('#go');
+ while(!h.state.ended){
+  const task=expandedTask(h.state);
+  if(!h.nodes.get('dialog').open)reach(h,task.id);
+  const index=resolveEvent(h.state,task.id).choices.findIndex(c=>availableChoice(h.state,c));
+  h.click(`[data-choice=${index}]`);
+  if(task.id==='tFamily')assert.match(h.nodes.get('dialog-content').innerHTML,/怎麼讓爸爸知道/);
+  h.click('#continue');
+ }
+ assert.equal(records().length,2);
+ assert.ok(!h.buttons.some(b=>b.id==='other-typhoon'));
+ h.click('#records-end');
+ assert.match(h.nodes.get('dialog-content').innerHTML,/颱風來臨 · 已完成 2／2/);
+ h.click('#records-back');h.click('#again');h.click('[data-route=quake]');
+ h.nodes.get('completions').click();
+ assert.match(h.nodes.get('dialog-content').innerHTML,/颱風來臨 · 已完成 2／2/);
+});
