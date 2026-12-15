@@ -78,3 +78,16 @@ test('camera keeps player visible at map boundaries and supports square mobile c
  const h=harness();h.run("canvas.height=960;viewZoom=1.8;state.x=30;state.y=65");let c=JSON.parse(h.run('JSON.stringify(camera())'));assert.equal(c.x,0);assert.equal(c.y,0);
  h.run('state.x=930;state.y=565');c=JSON.parse(h.run('JSON.stringify(camera())'));assert.equal(c.x,960-960*1.8);assert.equal(c.y,960-600*1.8);
 });
+
+test('mobile start offers all six chapters directly and nearby action opens the pack',()=>{
+ const h=harness(undefined,{mobile:true});
+ assert.deepEqual(h.buttons.map(b=>b.dataset.route).sort(),[...Object.keys(content.ROUTES),'random'].sort());
+ assert.doesNotMatch(h.nodes.get('dialog-content').innerHTML,/<details/);
+ h.click('[data-route=quake]');
+ h.run('draw(0)');
+ const button=h.nodes.get('interact');
+ assert.equal(button.disabled,true);
+ h.run("const bagSpot=spots().find(p=>p.id==='bag');state.x=bagSpot.x;state.y=bagSpot.y;draw(16)");
+ assert.equal(button.textContent,'整理背包');assert.equal(button.disabled,false);
+ button.click();assert.ok(h.buttons.some(b=>b.id==='pack-confirm'));
+});
