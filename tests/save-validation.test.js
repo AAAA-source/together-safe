@@ -11,7 +11,7 @@ test('reject damaged saves before assigning them to the active game',()=>{
  for(const value of [null,undefined,'{','[]',...bad]){assert.equal(restoreSavedState(value),null);assert.doesNotThrow(()=>harness(typeof value==='string'?value:JSON.stringify(value)));}
 });
 test('legacy quick routes cannot be restored into a military-only scene',()=>{
- for(const route of ['quake','air','tsunami','cyber','typhoon']){const s=initialState(route);s.stage='bunker';assert.equal(restoreSavedState(s),null);s.stage='cover';assert.equal(restoreSavedState(s),null);}
+ for(const route of ['quake','air','tsunami','cyber','typhoon']){const s=initialState(route);s.chapter=null;s.stage='bunker';assert.equal(restoreSavedState(s),null);s.stage='cover';assert.equal(restoreSavedState(s),null);}
 });
 test('saved history text is escaped rather than interpreted as markup',()=>{
  const s=initialState('military');s.history=[{id:'military',index:0,label:'<img src=x onerror=alert(1)>',decision:'<script>bad()</script>',outcome:'A & B'}];s.done=['military'];

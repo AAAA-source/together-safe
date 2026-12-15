@@ -65,6 +65,7 @@ git add sw.js
 git add manifest.webmanifest
 git add "一起平安-離線版.html"
 git add README.md
+git add qr-code.png
 git add LICENSE
 git add SOURCES.md
 git add docs/DEPLOYMENT.md
@@ -79,6 +80,7 @@ git add tests/joystick.test.js
 git add tests/military.test.js
 git add tests/save-validation.test.js
 git add tests/standalone.test.js
+git add tests/chapters.test.js
 git add .github/workflows/pages.yml
 git commit -m "Publish first playable version"
 git remote add origin https://github.com/YOUR_USERNAME/together-safe.git
@@ -109,7 +111,7 @@ git push -u origin main
 https://YOUR_USERNAME.github.io/together-safe/
 ```
 
-這是格式範例，並非目前已存在的遊戲網址。請以 GitHub 部署結果為準。取得網址後，把 README 開頭的「尚未發布」說明改成實際遊戲連結，也可在儲存庫右側 About 設定 Website。
+上述為網址格式範例。本專案既有網址為 https://aaaa-source.github.io/together-safe/；實際部署結果仍以 GitHub Actions 為準。也可在儲存庫右側 About 設定 Website。
 
 玩家開啟這個網址即可遊玩，不需 GitHub 帳號。網頁底部也有單檔離線版下載入口。
 
@@ -142,3 +144,30 @@ https://YOUR_USERNAME.github.io/together-safe/
 **更新了程式，離線版還是舊版？**
 
 執行 `npm run build` 重新打包。GitHub 工作流程也會在部署時打包。若網頁離線快取尚未更新，連網重新載入，並確認 `sw.js` 快取版本已更新。
+
+## 更新既有網站：新增四種完整章節
+
+本次不需重新建 repo 或設定 remote。在專案資料夾逐檔加入：
+
+```sh
+git add content.js
+git add game.js
+git add index.html
+git add style.css
+git add sw.js
+git add README.md
+git add SOURCES.md
+git add docs/DEVELOPMENT.md
+git add docs/TESTING.md
+git add docs/DEPLOYMENT.md
+git add tests/game.test.js
+git add tests/runtime.test.js
+git add tests/save-validation.test.js
+git add tests/chapters.test.js
+git add "一起平安-離線版.html"
+git diff --cached --name-only
+git commit -m "Expand air raid, tsunami, typhoon and cybersecurity chapters"
+git push origin main
+```
+
+等 Actions 成功，再連網重新載入遊戲並開新局。測試分支代碼與驗收步驟見 TESTING.md；舊存檔會保留原流程。

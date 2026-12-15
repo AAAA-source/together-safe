@@ -18,3 +18,8 @@
 .joystick[aria-disabled="true"]{opacity:.35;cursor:default}.joystick-wrap>span{display:block;font-size:12px;line-height:1.8;letter-spacing:.5px;color:#45644e;padding:4px 7px;pointer-events:none}
 @media(any-pointer:coarse),(max-width:720px){.joystick-wrap{display:flex}#interact-prompt{bottom:auto;top:45px;max-width:calc(100% - 20px);white-space:normal;text-align:center;line-height:1.6}}
 @media(max-width:380px){.joystick-wrap{padding:12px;gap:12px}.joystick{width:100px;height:100px}}
+
+/* Evidence cards remain readable on narrow screens. */
+[data-evidence] small{display:block;margin-top:8px;font-size:12px;line-height:1.8}
+[data-evidence][aria-pressed="true"]{border-color:#7c9d71;background:#eaf1e3}
+.primary:disabled{opacity:.45;cursor:not-allowed}

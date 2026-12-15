@@ -45,11 +45,12 @@ export const EVENTS={
 };
 export function initialState(route='quake',random=Math.random){
  const sideEvents=drawSideEvents(route,random);
- const chapter=['quake','military'].includes(route)?{kind:route,revision:1,pack:[],packDraft:[],radioPower:false,radioBand:null,packConfirmed:false}:null;
+ const chapter=Object.hasOwn(ROUTES,route)?{kind:route,revision:1,pack:[],packDraft:[],radioPower:false,radioBand:null,packConfirmed:false}:null;
+ if(EXPANDED_ROUTES.includes(route))Object.assign(chapter,{variant:random()<.5?0:1,evidence:[]});
  if(route==='military')Object.assign(chapter,{scenario:random()<.5?'stay':'relocate',airAlert:random()<.5,encounter:random()<.5?'clear':'blocked'});
  return {version:3,chapter,route,stage:'prepare',x:240,y:360,ready:0,care:0,risk:0,flags:[],done:[],history:[],sideEvents,ended:false};
 }
-export function applyChoice(state,id,index){const event=resolveEvent(state,id),choice=event?.choices[index];if(!choice||!availableChoice(state,choice)||state.done.includes(id))return state;return {...state,ready:Math.min(100,state.ready+choice.ready),care:Math.max(0,Math.min(100,state.care+choice.care)),risk:state.risk+choice.risk,flags:[...new Set([...state.flags,...choice.flags])],done:[...state.done,id],history:[...state.history,{id,index,label:event.title,decision:choice.text,outcome:choice.result}]};}
+export function applyChoice(state,id,index){if(isExpandedState(state)&&state.stage!=='prepare'&&expandedSteps(state).some(p=>p.id===id)&&(expandedTask(state)?.id!==id||(id==='cInspect'&&state.chapter.evidence.length!==3)))return state;const event=resolveEvent(state,id),choice=event?.choices[index];if(!choice||!availableChoice(state,choice)||state.done.includes(id))return state;return {...state,ready:Math.min(100,state.ready+choice.ready),care:Math.max(0,Math.min(100,state.care+choice.care)),risk:state.risk+choice.risk,flags:[...new Set([...state.flags,...choice.flags])],done:[...state.done,id],history:[...state.history,{id,index,label:event.title,decision:choice.text,outcome:choice.result}]};}
 export function ending(state){if(state.risk>=6)return {icon:'🌱',title:'平安，從下一次準備開始',text:'你完成了演練，也發現幾個容易猶豫的時刻。把回顧中的一件事帶回生活，下次就多一份把握。'};if(state.flags.includes('plan')&&state.flags.includes('bag')&&state.flags.includes('comfort')&&state.risk<=1)return {icon:'🏡',title:'有準備，也有彼此',text:'平時準備在關鍵時刻派上用場，你也記得照顧家人的感受。今天的結局，是你們一起完成的。'};if(state.care>=60)return {icon:'🤝',title:'一起走，就多一份安心',text:'你用查證、陪伴與合作度過這次演練。再補齊物資與聯絡約定，下一次會更從容。'};return {icon:'☀️',title:'把今天的一步，帶回日常',text:'你完成了這次情境的應對。回頭看看做過的選擇，找出下一件可以和家人一起完成的準備。'};}
 
 
@@ -140,6 +141,7 @@ export function resolveEvent(state,id){
  const original=EVENTS[id];if(!original)return null;
  const e={...original,choices:original.choices.map(choice=>({...choice}))};
  if(state.route==='military'&&!isMilitaryState(state)&&id==='power'){e.title='網路斷斷續續';e.text='你暫時在遠離門窗的安全處，手機網路不穩。如何取得下一步可靠資訊？';}
+ if(isExpandedState(state))return resolveExpandedEvent(state,id,e);
  if(isMilitaryState(state))return resolveMilitaryEvent(state,id,e);
  if(state.route!=='quake'||!state.chapter)return e;
  if(id==='power'){
@@ -321,11 +323,164 @@ export function restoreSavedState(value){
   const state={...raw,version:3,chapter:raw.version===2?null:(raw.chapter??null)};
   if(state.chapter){
    const ch=state.chapter,validPack=items=>Array.isArray(items)&&items.length<=PACK_LIMIT&&new Set(items).size===items.length&&items.every(id=>PACK_ITEMS.some(item=>item.id===id));
-   if(!['quake','military'].includes(state.route)||ch.revision!==1||!validPack(ch.pack)||!validPack(ch.packDraft)||typeof ch.radioPower!=='boolean'||![null,'music','emergency'].includes(ch.radioBand)||typeof ch.packConfirmed!=='boolean')return null;
+   if(ch.kind!==state.route||ch.revision!==1||!validPack(ch.pack)||!validPack(ch.packDraft)||typeof ch.radioPower!=='boolean'||![null,'music','emergency'].includes(ch.radioBand)||typeof ch.packConfirmed!=='boolean')return null;
+   if(EXPANDED_ROUTES.includes(state.route)&&(![0,1].includes(ch.variant)||!Array.isArray(ch.evidence)||new Set(ch.evidence).size!==ch.evidence.length||!ch.evidence.every(id=>['sender','date','request'].includes(id))))return null;
    if(state.route==='military'&&(!isMilitaryState(state)||!['stay','relocate'].includes(ch.scenario)||typeof ch.airAlert!=='boolean'||!['clear','blocked'].includes(ch.encounter)))return null;
   }
-  if(['bunker','cover'].includes(state.stage)&&!isMilitaryState(state))return null;
+  if(['bunker','cover'].includes(state.stage)&&!isMilitaryState(state)&&!(isExpandedState(state)&&state.route==='air'&&state.stage==='bunker'))return null;
   if(!Array.isArray(state.history)||new Set(state.history.map(h=>h?.id)).size!==state.history.length||!state.history.every(h=>h&&Object.hasOwn(EVENTS,h.id)&&Number.isInteger(h.index)&&h.index>=0&&resolveEvent(state,h.id)?.choices[h.index]&&['label','decision','outcome'].every(key=>h[key]===undefined||typeof h[key]==='string')))return null;
   return state;
  }catch{return null;}
+}
+
+// Four authored chapters share progression, but keep distinct hazards and prerequisites.
+export const EXPANDED_ROUTES=['air','tsunami','typhoon','cyber'];
+export const CHAPTER_TITLES={air:'警報裡，記得彼此',tsunami:'往高處，等下一個消息',typhoon:'風雨之前，先有約定',cyber:'那則訊息，先別急'};
+export const CHAPTER_VARIANTS={air:['從家中依安全通道避難','外出途中就近避難'],tsunami:['高處持續安頓','解除後依指引轉往收容處'],typhoon:['安全住家持續避風','風雨前依撤離指示疏散'],cyber:['尚未提供敏感資料','家人先前已洩漏密碼']};
+SOURCES.account={title:'Google 帳戶說明・保護遭到入侵或盜用的帳戶',url:'https://support.google.com/accounts/answer/6294825?hl=zh-Hant'};
+const good=(text,result,flag)=>c(text,result,flag?[flag]:[],5,10);
+const wrong=(text,result)=>c(text,result,[],0,0,1);
+Object.assign(EVENTS,{
+ aRoute:q('先看所在位置，不往另一個家趕','【演練】你們已確認附近有標示的社區防空空間，可經人員確認的通道到達；家人可使用這次的安全樓梯。','disaster',[
+  good('沿現場引導的通道，不搭電梯、不回頭取物','你們只走這次已確認的通道。若行動能力或現場條件不同，應告知人員安排協助。','aRouteSafe'),
+  wrong('先繞回家，把相簿拿齊','你停下取物的念頭，改依引導就近避難；不為財物延誤。')]),
+ aEntry:q('標示前的兩種入口','本次已確認可達的入口是「社區防空避難入口」。公園與災後收容處並非這次指示的防空空間。','disaster',[
+  good('確認標示與現場引導，進入防空空間','你進入遠離窗戶的指定位置；警報仍未解除。','aArrived'),
+  wrong('想去空曠公園等消息','空曠不等於合適的防空避難。你改依標示進入本次指定空間。')]),
+ aPosture:q('在室內，先坐下保護自己','【警報中】人員引導大家在室內靠牆坐下。這段不開放自由走動。','disaster',[
+  good('依引導靠牆坐下、身體微拱、雙手抱頭遮眼耳、嘴微張','你依室內防空姿勢保護自己，保持姿勢並等待解除指示。','aProtected'),
+  wrong('走到門邊拍攝外面','你離開門窗，依引導採取室內防空姿勢，繼續等待。')]),
+ aRumor:q('有人說：「外面安靜了」','群組有人貼上「警報解除」的截圖，沒有日期與來源；現場尚未收到解除通知。','info',[
+  good('不以安靜或截圖判斷解除，繼續依現場指示','你提醒小晴：目前已知的是警報還沒正式解除，不猜測外面狀況。','aVerified'),
+  wrong('跟著傳言離開','現場人員提醒你尚未解除。你留下等待可靠通知，沒有出門。')]),
+ aClearance:q('解除之後，還要確認下一步','【虛構劇情更新】現場已接獲正式防空警報解除訊息；接著確認你們可留在本處安頓，尚不安排返家。','disaster',[
+  good('解除姿勢，依人員安排安頓，不自行返家','解除警報與後續通行安排是兩件事。你先確認家人與必要用品。','aCleared'),
+  wrong('警報一解除就立刻衝回家','你先向人員確認，改依本次安排留在原處安頓。')]),
+ aSummary:q('小晴記住了什麼？','小晴說：「不是大家走了，就代表可以出去。」你們準備把今天的練習帶回日常。','mind',[
+  good('一起記下就近避難、等待解除與後續安排','你們把三個不同步驟分清楚，約好平時了解附近設施。','aLesson'),
+  good('先記下還不熟悉的地方，下次再練','你們把困惑留下，不用假裝一次就全部記住。','reflection')]),
+ nRoute:q('高處與地下室，是不同的目的地','【海嘯警報中】指示路線通往遠離海岸的內陸高地；封鎖巷道旁另有已確認可通行步道。','disaster',[
+  good('沿指定步道往內陸高處，不開車、不去海邊看','你們依引導迅速離開沿海方向；地圖中的高處只是一個虛構目的地。','nRouteSafe'),
+  wrong('地下室比較近，先去地下室','低窪處不是本次海嘯避難方向。你改沿指示步道往內陸高處。')]),
+ nFamily:q('阿嬤走得慢，小晴想回去拿小熊','你們已在通往高處的可通行步道。小熊若沒在手邊，不安排返家取物。','prepare',[
+  good('保持同行，向現場人員說明行動協助需求','你不讓孩子獨自回頭，也不分頭去找人；依現場安排一起往高處。','nTogether'),
+  wrong('讓孩子自己回家拿，再來會合','你叫住小晴，改一起往高處，物品之後再說。')]),
+ nHigh:q('到達內陸高地','你們抵達本次指定的安全高處，警報仍未解除。這裡不是防空地下室，也不代表所有現實地點的高度都合適。','disaster',[
+  good('留在高處，聽從引導並確認家人需要','你不因海面看似平靜就返回。','nHighSafe'),
+  wrong('到高處拍一張海景，再下去','你停止接近沿海方向，留在指定高處等待。')]),
+ nWait:q('平靜的海面，不是解除訊息','有人轉傳「第一波過了，可以回去」。目前只有未查證的群組留言。','info',[
+  good('不依群組傳言返回，等官方解除與現場安排','你們留在高處，讓返家決定有可靠依據。','nWaited'),
+  wrong('先回家看看有沒有進水','你改留在高處，不在警報未解除時返回沿海地區。')]),
+ nUpdate:q('終於收到下一個消息','【虛構劇情更新】現場轉達官方訊息：警報尚未解除，這處高地仍可安全停留，先在此安頓。','disaster',[
+  good('照這次正式更新行動，不自行推測返家時間','你把最新安排告訴家人；後續是否轉移仍依現場指示。','nUpdated'),
+  wrong('收到一次更新，就當作已可返家','你重新確認訊息內容，依這次明確的安排繼續。')]),
+ nTransfer:q('解除後的安置路線','【虛構劇情】警報已正式解除，住家暫不宜停留；人員確認通往收容處的路線可通行。這不是返回海邊取物的路線。','disaster',[
+  good('依確認的路線到收容處登記','你們一起前往安置點，不擅自改道回家。','nTransferred'),
+  wrong('既然解除，先繞回家拿東西','住家尚未開放。你改依安排到收容處，不返回危險建物。')]),
+ nSummary:q('等候，也是一個決定','小晴說：「原來到高處之後，還不能自己決定回去。」你們想起路上幾次想回頭的時刻。','mind',[
+  good('記下警報、往高處、等待與後續安置的差別','你們把這次步驟與疑問留下，準備平時確認所在地的實際安排。','nLesson'),
+  good('和家人討論，下次如何一起走','你們先從同行與個別協助需求開始改善。','reflection')]),
+ tChecklist:q('風雨還沒到，先打開儲備櫃','【風雨前】確認家裡飲水、食物、照明與每位家人的必要用品；居家儲備不等於隨身背包。','stock',[
+  good('依需求盤點並定期補充，不等風雨大才採買','你記下缺項與效期。平時的準備讓下一步少一些慌張。','tStock'),
+  wrong('只要手機有電，其他不用管','你把飲水、食物與個別用品重新加入清單。')]),
+ tPower:q('備援資訊，先試一次','阿嬤想知道如果停電、網路不通，要怎麼接收更新。現在仍在風雨之前。','stock',[
+  {...good('檢查手電筒與備援收音機，保留手機電量','你取用手邊已準備的工具，確認它們能用。','tBackup'),requires:'packedRadio'},
+  good('沒帶收音機，先確認家中備用品與可靠資訊管道','你在平時確認備用品與接收方式，不把斷網後的搜尋當成唯一方法。','tFallback'),
+  wrong('等停電後才到外面找訊號','你改在風雨前確認資訊方式，不冒風雨外出找訊號。')]),
+ tFamily:q('把大家的需要放在一起','小晴問能不能去海邊；阿嬤擔心個人用品。你們仍在家中，持續等所在地最新安排。','prepare',[
+  good('取消觀浪，確認照護用品與家庭聯絡備案','你們把不必要的外出取消，也先記下家人的協助需求。','tFamilyReady'),
+  wrong('風雨不大，先去海邊再說','你取消觀浪，回到家中確認家人需要與資訊。')]),
+ tUpdate:q('決定留或走，要看這次條件','【虛構劇情更新】住家未列撤離範圍，沒有淹水或結構危險；本次指示留在家中安全處避風，持續確認更新。','disaster',[
+  good('依最新警戒與住家條件採取本次安排','你沒有把所有颱風都當成同一種決定；情況改變就重新確認。','tDecision'),
+  wrong('不管條件，永遠套用同一個答案','你重新看這次前提，依現場明確安排繼續。')]),
+ tStay:q('窗外的風聲變大了','【本次住家仍安全】朋友邀你出去看風雨。你們已備好用品，未收到撤離指示。','disaster',[
+  good('留在家中安全處，不外出觀浪，持續留意更新','你們取消外出，沒有把目前安全當成不必再關注資訊。','tStayedSafe'),
+  wrong('趁雨小去河邊拍照','你取消不必要的外出，回到家中安全處。')]),
+ tRoad:q('風雨前，跟著撤離指引走','【虛構劇情】目前風雨尚未到達，所在地已通知預防性撤離；人員確認指定步道可通行，家人可在協助下使用。不要把此路線視為可涉水通行的示範。','disaster',[
+  good('配合人員沿指定路線，不自行抄近路','你們依安排同行；現實中依現場條件取得所需的交通與行動協助。','tRoadSafe'),
+  wrong('自行改走未確認的小路','你回到人員確認的路線，不用遊戲地圖推測真實道路。')]),
+ tArrival:q('在風雨前完成安置','你們依引導抵達社區收容處。這次住家已列撤離範圍，不因暫時沒下雨就回去。','disaster',[
+  good('登記並等待後續指示，不自行返家','你們先確認安置與照護需求，返家仍需後續安排。','tArrived'),
+  wrong('看天氣還好，現在就回家','你留下等待指示，不以眼前雨勢取代撤離安排。')]),
+ tSummary:q('不是每一次風雨，都要同一條路','小晴把「留家」與「撤離」畫成兩條線。阿嬤補上一句：「先看我們這裡的指示。」','mind',[
+  good('記下此次條件，約定平時檢查儲備與資訊','你們學的是依條件行動，沒有把留家或外出當成永遠正確。','tLesson'),
+  good('列出還缺的用品，下次一起補齊','你們找到一件日常可以完成的準備。','reflection')]),
+ cInspect:q('拆開訊息裡的催促','【全為模擬】訊息自稱帳號中心，卻來自陌生來源，要求立即交出密碼與驗證碼。顯示名稱或排版並不能證明身分。','info',[
+  good('不點連結、不提供資料，另從已知官方管道查證','你把急迫語氣與身分證據分開；日期看似新也不代表真實。','cInspected'),
+  wrong('有官方圖樣，就照它要求輸入','你停止操作，改用自己已知的官方管道。遊戲不會蒐集真實資料。')]),
+ cOfficial:q('從自己認得的入口查證','你自行開啟原本使用的官方 App 或已知網站，確認是否有相同通知；不沿可疑訊息內的連結進入。','info',[
+  good('查看官方通知，必要時透過官方支援確認','模擬查證結果：沒有這則停用通知。你提醒家人不要回覆訊息。','cVerified'),
+  wrong('回訊息問對方是不是官方','詢問寄件者無法獨立驗證身分。你改從已知官方管道確認。')]),
+ cAccount:q('家人有沒有已經提供資料？','這次尚未交出敏感資料。你們從已知官方管道查看安全設定，確認密碼保護與兩步驟驗證。','account',[
+  good('依官方流程檢查安全活動、裝置及帳戶保護','若已外洩，應立即經官方管道變更密碼、處理陌生裝置與帳戶救援；不同服務以各自官方步驟為準。遊戲只模擬，不操作真帳戶。','cSecured'),
+  wrong('刪掉簡訊，就當作資料不可能外洩','刪訊息不能收回已提供的資料。你改經官方流程檢查與保護帳戶。')]),
+ cWifi:q('「客服」要你掃碼裝支援程式','對方接著傳來 QR code，要求安裝不明 App，還推薦陌生免費 Wi-Fi。此畫面沒有可掃描的真實碼。','info',[
+  good('不掃、不下載、不連陌生網路，停用不用的連線','你拒絕不明工具，改走可信的支援管道。','cConnectionSafe'),
+  wrong('照做，讓對方遠端幫忙','你停止安裝與連線，改使用可信管道，不交出裝置操作權。')]),
+ cBackup:q('照片還在，不代表備份能用','你打開模擬備份清單。家人想確認重要照片與聯絡資料是否有備份，也記得更新軟體。','info',[
+  good('定期備份與更新，確認需要時能取回資料','你們把備份檢查排入日常；遊戲不存取實際檔案，也不保證恢復外洩資料。','cBackupChecked'),
+  wrong('把密碼和所有證件傳給群組當備份','你不公開敏感資料，改依可信服務的安全方式備份必要檔案。')]),
+ cFamily:q('爸爸收到另一則可疑訊息','【模擬】爸爸收到自稱是你傳出的怪訊息，尚未確認來源，也不能因此判定你的帳戶已被盜。你們想建立不靠同一則訊息確認的習慣。','info',[
+  good('改用事先已知的聯絡方式確認，提醒別轉傳或交資料','你沒有怪罪差點受騙的家人，一起建立查證與提醒方式。','cFamilySafe'),
+  wrong('同一帳號回覆說是真的，就信了','帳號可能被盜用；你改從另一個已知管道確認，不繼續擴散。')]),
+ cPrivacy:q('回報時，要附上多少資料？','你想向官方支援回報可疑訊息，也提醒親友。不要公開密碼、驗證碼、完整證件或他人的個資。','info',[
+  good('只經可信管道提供必要資料，分享時遮蔽敏感內容','你區分支援回報與公開提醒，不把敏感資料散布到群組。','cPrivacySafe'),
+  wrong('公開完整截圖，讓所有人幫忙看','你先遮蔽敏感內容，改向可信管道回報。')]),
+ cSummary:q('先停一下，讓查證有時間','阿嬤說：「以後有人催，我先找認得的入口。」小晴想把今天的步驟貼在家庭記事本。','mind',[
+  good('記下停止、獨立查證、保護帳戶與提醒家人','你們把這次練習變成可以一起使用的習慣。','cLesson'),
+  good('先約好遇到可疑要求時互相詢問','你們保留求助空間，不責怪需要協助的人。','reflection')]),
+ xNeeds:q('先安頓每個人的需要','你們已到本次安排的安全位置。阿嬤想確認個人照護用品，小晴想知道接下來在哪裡休息。','prepare',[
+  {...good('取用已備好的個人用品，依原專業指示使用','你用上事先準備的用品；仍應依個別需求與專業指示安排。','careSettled'),requires:'packedMedicine'},
+  good('沒有帶齊，向現場人員或可信支援管道說明需求','你沒有自行找藥、改藥或返回危險處取物，先尋求合適協助。','careHelp'),
+  wrong('大家需求都相同，不必詢問','你重新聽家人說明需要，將缺項列入後續協助。')])
+});
+export function isExpandedState(s){return !!s&&EXPANDED_ROUTES.includes(s.route)&&s.chapter?.kind===s.route&&s.chapter.revision===1;}
+const step=(id,stage,x,y,label)=>({id,stage,x,y,label});
+export function expandedSteps(s){
+ const end=(last)=>[step('xNeeds','shelter',700,300,'用品與照護'),step('child','shelter',280,300,'聽家人說說話'),step('contact','shelter',700,390,'簡短報平安'),step(last,'shelter',480,230,'家庭小結')];
+ switch(s.route){
+  case 'air':return [step('air','crisis',450,480,'防空警報'),step('aRoute','crisis',770,210,'確認所在與通道'),step('aEntry','street',740,260,'防空避難入口'),step('aPosture','bunker',280,300,'室內避難姿勢'),step('aRumor','bunker',700,300,'查證解除傳言'),step('aClearance','bunker',480,230,'解除與後續安排'),...end('aSummary')];
+  case 'tsunami':return [step('tsunami','crisis',450,480,'海嘯警報'),step('nRoute','street',440,310,'往高處的步道'),step('nFamily','street',340,420,'確認同行安排'),step('nHigh','street',440,165,'抵達內陸高處'),step('nWait','shelter',280,300,'先別返回海岸'),step('nUpdate','shelter',700,300,'確認最新安排'),...(s.chapter.variant?[step('nTransfer','street',740,420,'依指引到收容處')]:[]),...end('nSummary')];
+  case 'typhoon':return [step('typhoon','crisis',450,480,'風雨前的通知'),step('tChecklist','crisis',290,210,'盤點居家儲備'),step('tPower','crisis',770,210,'檢查備援資訊'),step('tFamily','crisis',510,390,'家人的需要'),step('tUpdate','crisis',360,480,'確認留或走'),...(s.chapter.variant?[step('tRoad','street',440,310,'指定撤離步道'),step('tArrival','street',740,420,'社區收容處')]:[step('tStay','shelter',480,230,'在家避風')]),...end('tSummary')];
+  case 'cyber':return [step('cyber','crisis',450,480,'可疑帳號簡訊'),step('cInspect','crisis',770,210,'拆解訊息線索'),step('cOfficial','crisis',290,210,'自行官方查證'),step('cAccount','crisis',510,390,'檢查帳戶安全'),step('cWifi','crisis',800,460,'可疑客服工具'),step('cBackup','crisis',380,200,'模擬備份清單'),step('cFamily','shelter',280,300,'家人交叉確認'),step('cPrivacy','shelter',700,300,'回報與個資'),step('contact','shelter',700,390,'簡短通知親友'),step('cSummary','shelter',480,230,'家庭小結')];
+  default:return [];
+ }
+}
+export function expandedTask(s){return expandedSteps(s).find(p=>!s.done.includes(p.id))??null;}
+export function expandedCode(s){return `${{air:'A',tsunami:'N',typhoon:'T',cyber:'C'}[s.route]}-${s.chapter.variant+1}`;}
+export function expandedLocked(s){return isExpandedState(s)&&s.stage==='bunker'&&!s.done.includes('aClearance');}
+function resolveExpandedEvent(s,id,e){
+ if(id==='cyber')e.choices[1]={...e.choices[1],result:'【模擬劇情】你在可疑頁面提供了密碼與驗證碼；遊戲沒有蒐集真實資料。先停止操作，接著從已知官方管道保護帳戶，這個選擇會影響後續情境。'};
+ if(id==='air'&&s.chapter.variant)e.text='【防空情境演練，非即時警報】平時準備的片段結束；此刻你和家人正在外出途中收到警報，附近有標示的防空空間與已確認可通行的通道。不安排穿越街區回家取物。';
+ if(id==='typhoon')e.text='【颱風演練・風雨前】所在地發布颱風警報。你們先確認儲備、家人需要與備援資訊，接著查看所在地最新警戒與撤離安排；此時尚未決定留或走。';
+ if(id==='typhoon')e.choices=[good('取消觀浪與不必要外出，先確認準備與所在地安排','你們先在家中檢查用品，持續留意正式更新。','tStarted'),wrong('先去海邊拍照再回來','你取消觀浪，先確認家人與所在地安排。')];
+ if(id==='tUpdate'&&s.chapter.variant)e.text='【虛構劇情更新・風雨前】所在地已發布預防性撤離指示；現場確認指定路線可通行，並可安排家人的行動協助。此時仍未有強風豪雨，請配合人員前往收容處，不等災情出現才離開。';
+ if(id==='nUpdate'&&s.chapter.variant)e.text='【虛構劇情更新】官方海嘯警報已正式解除，但住家暫不宜停留；現場確認通往收容處的路線可通行，接著配合人員轉往安置。解除不代表可以任意返回沿海住家。';
+ if(id==='cAccount'&&(s.chapter.variant||!s.flags.includes('cyberAware')))e.text='【全為模擬】家人表示先前已在可疑頁面提供密碼。停止操作後，立即經自己已知的官方管道變更外洩及重複使用的密碼，檢查安全活動、陌生裝置及備援資料；若無法登入，使用該服務官方救援流程。遊戲不輸入或修改真實帳戶。';
+ if(id==='cFamily')e.choices[0].flags=[...e.choices[0].flags,'comfort'];
+ if(id==='cAccount')e.choices.push(good('請可信的人陪同，自己從官方支援確認帳戶狀況','你選擇求助，但不把密碼或驗證碼交給陪同者；依該服務官方流程確認下一步。','cRecoveryHelp'));
+ if(id==='child'){
+  e.text='家人已在本次安排的安全處，小晴說起剛才的害怕。你想怎麼回應？';
+  if(s.flags.includes('packedToy'))e.choices.push({...good('拿出手邊的小熊，聽她說說話','熟悉的小物配合傾聽，讓她知道有人陪伴。','comfort'),requires:'packedToy'});
+ }
+ if(id==='contact'&&s.route==='cyber'){e.title='提醒親友，先別照可疑訊息做';e.text='你們已完成這次模擬處理，準備透過已知聯絡方式提醒親友，不公開敏感資料、不轉貼可疑連結。';}
+ return e;
+}
+export function expandedEnding(s){
+ const helped=s.flags.includes('careHelp')||s.flags.includes('cRecoveryHelp'),prepared=s.flags.includes('bag')&&s.flags.includes('plan');
+ const titles={air:['先留下，等到可靠的下一步','就近的選擇，讓彼此安頓'],tsunami:['在高處，等到明確安排','解除之後，還有安置的一段路'],typhoon:['留在家裡，也持續留意','在風雨前，依指引安頓'],cyber:['沒有交出去的那份資料','發現外洩，從官方流程開始']};
+ if(s.risk>=5)return {icon:'🌱',title:'把猶豫，變成下次的準備',text:'這次幾個選擇需要補救。回顧會保留當時的決定與解析，找一件能和家人一起改善的事。'};
+ if(helped&&s.route==='cyber')return {icon:'🤝',title:'不必獨自處理，從可信支援開始',text:'你選擇找可信的人陪同，仍由自己從已知官方管道確認帳戶狀況，不把資料交給陌生客服。'};
+ if(helped)return {icon:'🤝',title:'用品沒帶齊，也記得尋求協助',text:'你沒有憑空變出用品，也沒有返回危險處取物。先說明需要，是這次重要的一步。'};
+ if(prepared&&s.flags.includes('comfort'))return {icon:'🏡',title:`有準備的彼此 · ${CHAPTER_TITLES[s.route]}`,text:'事前用品、聯絡約定與陪伴都在這次故事裡留下影響；這不是對真實災害結果的保證。'};
+ return {icon:'☀️',title:titles[s.route][s.chapter.variant],text:'你完成了本次條件下的練習。看看家人的後日談，把一個具體步驟帶回日常。'};
+}
+export function expandedEpilogues(s){
+ const has=id=>s.flags.includes(id);
+ return [
+  {who:'這次走過的路',text:`${s.route==='cyber'&&!has('cyberAware')?'模擬選擇中已提供資料，接著處理帳戶保護':CHAPTER_VARIANTS[s.route][s.chapter.variant]}。${s.route==='air'?'等待正式解除後，再確認後續安排。':s.route==='tsunami'?'抵達高處沒有擅自返回沿海；後續依正式更新。':s.route==='typhoon'?'這次留或走由明確的住家條件與所在地指示決定。':'全程是模擬查證，未要求輸入密碼、驗證碼或操作真帳戶。'}`},
+  {who:'小晴與家人的感受',text:has('comfort')?'你留下時間傾聽，不要求家人立刻不害怕。':'你們發現事情處理完，也需要時間聽彼此說話。'},
+  {who:'準備留下的影響',text:s.route==='cyber'?(has('cBackupChecked')?'你們把備份與更新列入日常，仍需平時確認能否取回資料。':'你們把備份與更新列為下一次要補上的步驟。'):has('careSettled')?'備好的個人用品這次派上用場；仍按原專業指示使用。':'這次需要另外確認用品與協助，沒有把未帶的物品當作已經擁有。'},
+  {who:'資訊與下一次約定',text:has('plan')?'平時的家庭約定仍在；你們準備再確認所在地的實際資訊管道。':'你們把家庭聯絡與資訊備案，列為回到日常後要一起完成的事。'}
+ ];
 }

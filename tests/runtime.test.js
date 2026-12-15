@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import * as content from '../content.js';
 import {harness,choice,reach} from './harness.js';
 
-for(const route of Object.keys(content.ROUTES).filter(id=>!['quake','military'].includes(id)))test(`actual controller: ${route} can be walked to a complete ending`,()=>{
- const h=harness();h.click(`[data-route=${route}]`);
+for(const route of Object.keys(content.ROUTES).filter(id=>!['quake','military'].includes(id)))test(`legacy controller: ${route} can be walked to a complete ending`,()=>{
+ const h=harness();h.click(`[data-route=${route}]`);h.click('[data-variant=0]');h.run('state.chapter=null');
  for(const id of ['bag','pantry','family','phone','neighbor']){reach(h,id);choice(h);}
  reach(h,'door');assert.equal(h.state.stage,'crisis');choice(h);
  if(content.ROUTES[route].street){
@@ -17,10 +17,10 @@ for(const route of Object.keys(content.ROUTES).filter(id=>!['quake','military'].
  assert.equal(h.state.ended,true);assert.match(h.nodes.get('dialog-content').innerHTML,/有準備，也有彼此/);
 });
 
-test('every home hotspot and optional event is reachable without crossing furniture',()=>{const h=harness();h.click('[data-route=air]');const ids=h.run('spots().map(p=>p.id)');for(const id of ids){h.run(`(()=>{const p=spots().find(p=>p.id==='${id}');navigate(p.x,p.y);})()`);assert.ok(h.run('path.length')>0,id);assert.equal(h.run('path.every(p=>walkable(p.x,p.y))'),true,id);}});
-test('wrong destinations do not advance the route',()=>{const h=harness();h.click('[data-route=tsunami]');h.run("state.stage='street';state.x=100;state.y=330;arrive('bunker')");assert.equal(h.state.stage,'street');assert.equal(h.state.done.includes('bunker'),false);assert.match(h.nodes.get('toast').textContent,/高處/);});
-test('refresh between choice feedback and transition resumes correctly',()=>{for(const [route,event,stage]of [['quake','exit','street'],['air','elevator','street'],['tsunami','tsunami','street'],['cyber','cyber','shelter'],['typhoon','typhoon','shelter']]){let s=content.initialState(route);s.stage='crisis';s=content.applyChoice(s,content.ROUTES[route].entry,0);if(event!==content.ROUTES[route].entry)s=content.applyChoice(s,event,0);if(route==='quake')s.chapter=null;const h=harness(JSON.stringify(s));assert.equal(h.state.stage,stage,route);}});
-test('refresh after arrival or final choice does not strand completion',()=>{let s=content.initialState('air');s.stage='street';s=content.applyChoice(s,'bunker',0);let h=harness(JSON.stringify(s));assert.equal(h.state.stage,'shelter');s=h.state;s=content.applyChoice(s,'contact',0);h=harness(JSON.stringify(s));assert.equal(h.state.ended,true);});
+test('every home hotspot and optional event is reachable without crossing furniture',()=>{const h=harness();h.click('[data-route=air]');h.click('[data-variant=0]');const ids=h.run('spots().map(p=>p.id)');for(const id of ids){h.run(`(()=>{const p=spots().find(p=>p.id==='${id}');navigate(p.x,p.y);})()`);assert.ok(h.run('path.length')>0,id);assert.equal(h.run('path.every(p=>walkable(p.x,p.y))'),true,id);}});
+test('wrong destinations do not advance the route',()=>{const h=harness();h.click('[data-route=tsunami]');h.click('[data-variant=0]');h.run("state.stage='street';state.x=100;state.y=330;arrive('bunker')");assert.equal(h.state.stage,'street');assert.equal(h.state.done.includes('bunker'),false);assert.match(h.nodes.get('toast').textContent,/高處/);});
+test('refresh between choice feedback and transition resumes correctly',()=>{for(const [route,event,stage]of [['quake','exit','street'],['air','elevator','street'],['tsunami','tsunami','street'],['cyber','cyber','shelter'],['typhoon','typhoon','shelter']]){let s=content.initialState(route);s.chapter=null;s.stage='crisis';s=content.applyChoice(s,content.ROUTES[route].entry,0);if(event!==content.ROUTES[route].entry)s=content.applyChoice(s,event,0);if(route==='quake')s.chapter=null;const h=harness(JSON.stringify(s));assert.equal(h.state.stage,stage,route);}});
+test('refresh after arrival or final choice does not strand completion',()=>{let s=content.initialState('air');s.chapter=null;s.stage='street';s=content.applyChoice(s,'bunker',0);let h=harness(JSON.stringify(s));assert.equal(h.state.stage,'shelter');s=h.state;s=content.applyChoice(s,'contact',0);h=harness(JSON.stringify(s));assert.equal(h.state.ended,true);});
 
 function prepareChapter(h,{items=['water','food','flashlight','medicine','papers','radio'],plan=true,neighbor=true}={}){
  h.click('[data-route=quake]');reach(h,'bag');

@@ -19,9 +19,14 @@
 .joystick[aria-disabled="true"]{opacity:.35;cursor:default}.joystick-wrap>span{display:block;font-size:12px;line-height:1.8;letter-spacing:.5px;color:#45644e;padding:4px 7px;pointer-events:none}
 @media(any-pointer:coarse),(max-width:720px){.joystick-wrap{display:flex}#interact-prompt{bottom:auto;top:45px;max-width:calc(100% - 20px);white-space:normal;text-align:center;line-height:1.6}}
 @media(max-width:380px){.joystick-wrap{padding:12px;gap:12px}.joystick{width:100px;height:100px}}
+
+/* Evidence cards remain readable on narrow screens. */
+[data-evidence] small{display:block;margin-top:8px;font-size:12px;line-height:1.8}
+[data-evidence][aria-pressed="true"]{border-color:#7c9d71;background:#eaf1e3}
+.primary:disabled{opacity:.45;cursor:not-allowed}
 </style><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20192%20192%22%3E%3Crect%20width%3D%22192%22%20height%3D%22192%22%20rx%3D%2244%22%20fill%3D%22%2322584b%22%2F%3E%3Cpath%20d%3D%22M35%2092%2096%2040l61%2052M52%2080v74h88V80%22%20fill%3D%22none%22%20stroke%3D%22%23f6f5df%22%20stroke-width%3D%2212%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M96%20132s-30-17-30-34c0-18%2023-20%2030-6%207-14%2030-12%2030%206%200%2017-30%2034-30%2034%22%20fill%3D%22%23e7a36c%22%2F%3E%3C%2Fsvg%3E%0A" type="image/svg+xml"></head>
 <body><header><a href="#" class="brand"><span class="brand-icon">⌂</span> 一起平安 <small>TOGETHER, SAFE.</small></a><div class="header-actions"><button id="language-help" class="quiet">Language / 語言</button><button id="help" class="quiet">玩法與資料來源 ↗</button></div></header>
-<main><section class="intro"><div><p class="eyebrow">一場關於準備、選擇與彼此的練習</p><h1>今天，也要<span>一起平安。</span></h1><p class="subtitle">走進熟悉的日常，練習不熟悉的時刻。<br>你做的小小準備，會成為家人的大大安心。</p></div><div class="intro-note"><span>✳</span><p>不必完美，先一起練習。<br><small>地震與軍事完整章節 × 六種情境</small></p></div></section>
+<main><section class="intro"><div><p class="eyebrow">一場關於準備、選擇與彼此的練習</p><h1>今天，也要<span>一起平安。</span></h1><p class="subtitle">走進熟悉的日常，練習不熟悉的時刻。<br>你做的小小準備，會成為家人的大大安心。</p></div><div class="intro-note"><span>✳</span><p>不必完美，先一起練習。<br><small>六種完整章節 × 家庭分支與後日談</small></p></div></section>
 <section class="game-shell" aria-label="互動遊戲"><div class="game-top"><div><span class="live-dot"></span><b id="chapter">00 / 開始之前</b><span id="route-label">家庭安全練習</span></div><button id="restart" class="quiet">重新開始 ↻</button></div>
 <div class="game-layout"><div class="world-column"><div class="mission"><span>目前任務</span><strong id="mission" aria-live="polite">選擇一條路線，開始今天的故事。</strong></div><div class="canvas-wrap"><canvas id="world" width="960" height="600" tabindex="0" aria-label="遊戲地圖。使用方向鍵或 WASD 移動，E 或空白鍵互動。也可點擊地面行走。"></canvas><div class="map-tag" id="map-tag">青禾里 · 虛構練習地圖</div><div id="interact-prompt" hidden></div></div><div class="joystick-wrap"><div id="joystick" class="joystick" role="group" aria-label="虛擬搖桿：拖曳控制移動，放手停止" aria-describedby="joystick-hint"><span class="joystick-cross" aria-hidden="true"></span><span id="joystick-thumb" class="joystick-thumb" aria-hidden="true"></span></div><span id="joystick-hint">拖曳移動 · 放手停止</span></div><div class="control-bar"><button id="camera-toggle" class="quiet">放大地圖</button><span>方向鍵 / WASD 移動 · E 互動 · 點地面行走</span><button id="interact">與附近物件互動 <kbd>E</kbd></button></div></div>
 <aside><p class="eyebrow">YOUR LITTLE STEPS</p><h2>平安行動簿</h2><div class="meter"><label>準備程度 <b id="readiness">0</b></label><progress id="ready-bar" max="100" value="0"></progress></div><div class="meter"><label>安心與互助 <b id="care">0</b></label><progress id="care-bar" max="100" value="0"></progress></div><section class="family-card"><h3>一起同行的人</h3><p id="family-status">留意家人的需求。</p></section><section class="notebook-section"><h3>隨身與約定</h3><ul id="inventory"><li class="muted">探索家裡，從一件小事開始。</li></ul></section><section class="notebook-section"><h3>今天的紀錄</h3><ol id="journal"><li class="muted">故事即將開始。</li></ol></section><button id="notebook" class="notebook">☷ 查看已學會的事</button></aside></div></section>
@@ -75,11 +80,12 @@ const EVENTS={
 };
 function initialState(route='quake',random=Math.random){
  const sideEvents=drawSideEvents(route,random);
- const chapter=['quake','military'].includes(route)?{kind:route,revision:1,pack:[],packDraft:[],radioPower:false,radioBand:null,packConfirmed:false}:null;
+ const chapter=Object.hasOwn(ROUTES,route)?{kind:route,revision:1,pack:[],packDraft:[],radioPower:false,radioBand:null,packConfirmed:false}:null;
+ if(EXPANDED_ROUTES.includes(route))Object.assign(chapter,{variant:random()<.5?0:1,evidence:[]});
  if(route==='military')Object.assign(chapter,{scenario:random()<.5?'stay':'relocate',airAlert:random()<.5,encounter:random()<.5?'clear':'blocked'});
  return {version:3,chapter,route,stage:'prepare',x:240,y:360,ready:0,care:0,risk:0,flags:[],done:[],history:[],sideEvents,ended:false};
 }
-function applyChoice(state,id,index){const event=resolveEvent(state,id),choice=event?.choices[index];if(!choice||!availableChoice(state,choice)||state.done.includes(id))return state;return {...state,ready:Math.min(100,state.ready+choice.ready),care:Math.max(0,Math.min(100,state.care+choice.care)),risk:state.risk+choice.risk,flags:[...new Set([...state.flags,...choice.flags])],done:[...state.done,id],history:[...state.history,{id,index,label:event.title,decision:choice.text,outcome:choice.result}]};}
+function applyChoice(state,id,index){if(isExpandedState(state)&&state.stage!=='prepare'&&expandedSteps(state).some(p=>p.id===id)&&(expandedTask(state)?.id!==id||(id==='cInspect'&&state.chapter.evidence.length!==3)))return state;const event=resolveEvent(state,id),choice=event?.choices[index];if(!choice||!availableChoice(state,choice)||state.done.includes(id))return state;return {...state,ready:Math.min(100,state.ready+choice.ready),care:Math.max(0,Math.min(100,state.care+choice.care)),risk:state.risk+choice.risk,flags:[...new Set([...state.flags,...choice.flags])],done:[...state.done,id],history:[...state.history,{id,index,label:event.title,decision:choice.text,outcome:choice.result}]};}
 function ending(state){if(state.risk>=6)return {icon:'🌱',title:'平安，從下一次準備開始',text:'你完成了演練，也發現幾個容易猶豫的時刻。把回顧中的一件事帶回生活，下次就多一份把握。'};if(state.flags.includes('plan')&&state.flags.includes('bag')&&state.flags.includes('comfort')&&state.risk<=1)return {icon:'🏡',title:'有準備，也有彼此',text:'平時準備在關鍵時刻派上用場，你也記得照顧家人的感受。今天的結局，是你們一起完成的。'};if(state.care>=60)return {icon:'🤝',title:'一起走，就多一份安心',text:'你用查證、陪伴與合作度過這次演練。再補齊物資與聯絡約定，下一次會更從容。'};return {icon:'☀️',title:'把今天的一步，帶回日常',text:'你完成了這次情境的應對。回頭看看做過的選擇，找出下一件可以和家人一起完成的準備。'};}
 
 
@@ -170,6 +176,7 @@ function resolveEvent(state,id){
  const original=EVENTS[id];if(!original)return null;
  const e={...original,choices:original.choices.map(choice=>({...choice}))};
  if(state.route==='military'&&!isMilitaryState(state)&&id==='power'){e.title='網路斷斷續續';e.text='你暫時在遠離門窗的安全處，手機網路不穩。如何取得下一步可靠資訊？';}
+ if(isExpandedState(state))return resolveExpandedEvent(state,id,e);
  if(isMilitaryState(state))return resolveMilitaryEvent(state,id,e);
  if(state.route!=='quake'||!state.chapter)return e;
  if(id==='power'){
@@ -351,13 +358,166 @@ function restoreSavedState(value){
   const state={...raw,version:3,chapter:raw.version===2?null:(raw.chapter??null)};
   if(state.chapter){
    const ch=state.chapter,validPack=items=>Array.isArray(items)&&items.length<=PACK_LIMIT&&new Set(items).size===items.length&&items.every(id=>PACK_ITEMS.some(item=>item.id===id));
-   if(!['quake','military'].includes(state.route)||ch.revision!==1||!validPack(ch.pack)||!validPack(ch.packDraft)||typeof ch.radioPower!=='boolean'||![null,'music','emergency'].includes(ch.radioBand)||typeof ch.packConfirmed!=='boolean')return null;
+   if(ch.kind!==state.route||ch.revision!==1||!validPack(ch.pack)||!validPack(ch.packDraft)||typeof ch.radioPower!=='boolean'||![null,'music','emergency'].includes(ch.radioBand)||typeof ch.packConfirmed!=='boolean')return null;
+   if(EXPANDED_ROUTES.includes(state.route)&&(![0,1].includes(ch.variant)||!Array.isArray(ch.evidence)||new Set(ch.evidence).size!==ch.evidence.length||!ch.evidence.every(id=>['sender','date','request'].includes(id))))return null;
    if(state.route==='military'&&(!isMilitaryState(state)||!['stay','relocate'].includes(ch.scenario)||typeof ch.airAlert!=='boolean'||!['clear','blocked'].includes(ch.encounter)))return null;
   }
-  if(['bunker','cover'].includes(state.stage)&&!isMilitaryState(state))return null;
+  if(['bunker','cover'].includes(state.stage)&&!isMilitaryState(state)&&!(isExpandedState(state)&&state.route==='air'&&state.stage==='bunker'))return null;
   if(!Array.isArray(state.history)||new Set(state.history.map(h=>h?.id)).size!==state.history.length||!state.history.every(h=>h&&Object.hasOwn(EVENTS,h.id)&&Number.isInteger(h.index)&&h.index>=0&&resolveEvent(state,h.id)?.choices[h.index]&&['label','decision','outcome'].every(key=>h[key]===undefined||typeof h[key]==='string')))return null;
   return state;
  }catch{return null;}
+}
+
+// Four authored chapters share progression, but keep distinct hazards and prerequisites.
+const EXPANDED_ROUTES=['air','tsunami','typhoon','cyber'];
+const CHAPTER_TITLES={air:'警報裡，記得彼此',tsunami:'往高處，等下一個消息',typhoon:'風雨之前，先有約定',cyber:'那則訊息，先別急'};
+const CHAPTER_VARIANTS={air:['從家中依安全通道避難','外出途中就近避難'],tsunami:['高處持續安頓','解除後依指引轉往收容處'],typhoon:['安全住家持續避風','風雨前依撤離指示疏散'],cyber:['尚未提供敏感資料','家人先前已洩漏密碼']};
+SOURCES.account={title:'Google 帳戶說明・保護遭到入侵或盜用的帳戶',url:'https://support.google.com/accounts/answer/6294825?hl=zh-Hant'};
+const good=(text,result,flag)=>c(text,result,flag?[flag]:[],5,10);
+const wrong=(text,result)=>c(text,result,[],0,0,1);
+Object.assign(EVENTS,{
+ aRoute:q('先看所在位置，不往另一個家趕','【演練】你們已確認附近有標示的社區防空空間，可經人員確認的通道到達；家人可使用這次的安全樓梯。','disaster',[
+  good('沿現場引導的通道，不搭電梯、不回頭取物','你們只走這次已確認的通道。若行動能力或現場條件不同，應告知人員安排協助。','aRouteSafe'),
+  wrong('先繞回家，把相簿拿齊','你停下取物的念頭，改依引導就近避難；不為財物延誤。')]),
+ aEntry:q('標示前的兩種入口','本次已確認可達的入口是「社區防空避難入口」。公園與災後收容處並非這次指示的防空空間。','disaster',[
+  good('確認標示與現場引導，進入防空空間','你進入遠離窗戶的指定位置；警報仍未解除。','aArrived'),
+  wrong('想去空曠公園等消息','空曠不等於合適的防空避難。你改依標示進入本次指定空間。')]),
+ aPosture:q('在室內，先坐下保護自己','【警報中】人員引導大家在室內靠牆坐下。這段不開放自由走動。','disaster',[
+  good('依引導靠牆坐下、身體微拱、雙手抱頭遮眼耳、嘴微張','你依室內防空姿勢保護自己，保持姿勢並等待解除指示。','aProtected'),
+  wrong('走到門邊拍攝外面','你離開門窗，依引導採取室內防空姿勢，繼續等待。')]),
+ aRumor:q('有人說：「外面安靜了」','群組有人貼上「警報解除」的截圖，沒有日期與來源；現場尚未收到解除通知。','info',[
+  good('不以安靜或截圖判斷解除，繼續依現場指示','你提醒小晴：目前已知的是警報還沒正式解除，不猜測外面狀況。','aVerified'),
+  wrong('跟著傳言離開','現場人員提醒你尚未解除。你留下等待可靠通知，沒有出門。')]),
+ aClearance:q('解除之後，還要確認下一步','【虛構劇情更新】現場已接獲正式防空警報解除訊息；接著確認你們可留在本處安頓，尚不安排返家。','disaster',[
+  good('解除姿勢，依人員安排安頓，不自行返家','解除警報與後續通行安排是兩件事。你先確認家人與必要用品。','aCleared'),
+  wrong('警報一解除就立刻衝回家','你先向人員確認，改依本次安排留在原處安頓。')]),
+ aSummary:q('小晴記住了什麼？','小晴說：「不是大家走了，就代表可以出去。」你們準備把今天的練習帶回日常。','mind',[
+  good('一起記下就近避難、等待解除與後續安排','你們把三個不同步驟分清楚，約好平時了解附近設施。','aLesson'),
+  good('先記下還不熟悉的地方，下次再練','你們把困惑留下，不用假裝一次就全部記住。','reflection')]),
+ nRoute:q('高處與地下室，是不同的目的地','【海嘯警報中】指示路線通往遠離海岸的內陸高地；封鎖巷道旁另有已確認可通行步道。','disaster',[
+  good('沿指定步道往內陸高處，不開車、不去海邊看','你們依引導迅速離開沿海方向；地圖中的高處只是一個虛構目的地。','nRouteSafe'),
+  wrong('地下室比較近，先去地下室','低窪處不是本次海嘯避難方向。你改沿指示步道往內陸高處。')]),
+ nFamily:q('阿嬤走得慢，小晴想回去拿小熊','你們已在通往高處的可通行步道。小熊若沒在手邊，不安排返家取物。','prepare',[
+  good('保持同行，向現場人員說明行動協助需求','你不讓孩子獨自回頭，也不分頭去找人；依現場安排一起往高處。','nTogether'),
+  wrong('讓孩子自己回家拿，再來會合','你叫住小晴，改一起往高處，物品之後再說。')]),
+ nHigh:q('到達內陸高地','你們抵達本次指定的安全高處，警報仍未解除。這裡不是防空地下室，也不代表所有現實地點的高度都合適。','disaster',[
+  good('留在高處，聽從引導並確認家人需要','你不因海面看似平靜就返回。','nHighSafe'),
+  wrong('到高處拍一張海景，再下去','你停止接近沿海方向，留在指定高處等待。')]),
+ nWait:q('平靜的海面，不是解除訊息','有人轉傳「第一波過了，可以回去」。目前只有未查證的群組留言。','info',[
+  good('不依群組傳言返回，等官方解除與現場安排','你們留在高處，讓返家決定有可靠依據。','nWaited'),
+  wrong('先回家看看有沒有進水','你改留在高處，不在警報未解除時返回沿海地區。')]),
+ nUpdate:q('終於收到下一個消息','【虛構劇情更新】現場轉達官方訊息：警報尚未解除，這處高地仍可安全停留，先在此安頓。','disaster',[
+  good('照這次正式更新行動，不自行推測返家時間','你把最新安排告訴家人；後續是否轉移仍依現場指示。','nUpdated'),
+  wrong('收到一次更新，就當作已可返家','你重新確認訊息內容，依這次明確的安排繼續。')]),
+ nTransfer:q('解除後的安置路線','【虛構劇情】警報已正式解除，住家暫不宜停留；人員確認通往收容處的路線可通行。這不是返回海邊取物的路線。','disaster',[
+  good('依確認的路線到收容處登記','你們一起前往安置點，不擅自改道回家。','nTransferred'),
+  wrong('既然解除，先繞回家拿東西','住家尚未開放。你改依安排到收容處，不返回危險建物。')]),
+ nSummary:q('等候，也是一個決定','小晴說：「原來到高處之後，還不能自己決定回去。」你們想起路上幾次想回頭的時刻。','mind',[
+  good('記下警報、往高處、等待與後續安置的差別','你們把這次步驟與疑問留下，準備平時確認所在地的實際安排。','nLesson'),
+  good('和家人討論，下次如何一起走','你們先從同行與個別協助需求開始改善。','reflection')]),
+ tChecklist:q('風雨還沒到，先打開儲備櫃','【風雨前】確認家裡飲水、食物、照明與每位家人的必要用品；居家儲備不等於隨身背包。','stock',[
+  good('依需求盤點並定期補充，不等風雨大才採買','你記下缺項與效期。平時的準備讓下一步少一些慌張。','tStock'),
+  wrong('只要手機有電，其他不用管','你把飲水、食物與個別用品重新加入清單。')]),
+ tPower:q('備援資訊，先試一次','阿嬤想知道如果停電、網路不通，要怎麼接收更新。現在仍在風雨之前。','stock',[
+  {...good('檢查手電筒與備援收音機，保留手機電量','你取用手邊已準備的工具，確認它們能用。','tBackup'),requires:'packedRadio'},
+  good('沒帶收音機，先確認家中備用品與可靠資訊管道','你在平時確認備用品與接收方式，不把斷網後的搜尋當成唯一方法。','tFallback'),
+  wrong('等停電後才到外面找訊號','你改在風雨前確認資訊方式，不冒風雨外出找訊號。')]),
+ tFamily:q('把大家的需要放在一起','小晴問能不能去海邊；阿嬤擔心個人用品。你們仍在家中，持續等所在地最新安排。','prepare',[
+  good('取消觀浪，確認照護用品與家庭聯絡備案','你們把不必要的外出取消，也先記下家人的協助需求。','tFamilyReady'),
+  wrong('風雨不大，先去海邊再說','你取消觀浪，回到家中確認家人需要與資訊。')]),
+ tUpdate:q('決定留或走，要看這次條件','【虛構劇情更新】住家未列撤離範圍，沒有淹水或結構危險；本次指示留在家中安全處避風，持續確認更新。','disaster',[
+  good('依最新警戒與住家條件採取本次安排','你沒有把所有颱風都當成同一種決定；情況改變就重新確認。','tDecision'),
+  wrong('不管條件，永遠套用同一個答案','你重新看這次前提，依現場明確安排繼續。')]),
+ tStay:q('窗外的風聲變大了','【本次住家仍安全】朋友邀你出去看風雨。你們已備好用品，未收到撤離指示。','disaster',[
+  good('留在家中安全處，不外出觀浪，持續留意更新','你們取消外出，沒有把目前安全當成不必再關注資訊。','tStayedSafe'),
+  wrong('趁雨小去河邊拍照','你取消不必要的外出，回到家中安全處。')]),
+ tRoad:q('風雨前，跟著撤離指引走','【虛構劇情】目前風雨尚未到達，所在地已通知預防性撤離；人員確認指定步道可通行，家人可在協助下使用。不要把此路線視為可涉水通行的示範。','disaster',[
+  good('配合人員沿指定路線，不自行抄近路','你們依安排同行；現實中依現場條件取得所需的交通與行動協助。','tRoadSafe'),
+  wrong('自行改走未確認的小路','你回到人員確認的路線，不用遊戲地圖推測真實道路。')]),
+ tArrival:q('在風雨前完成安置','你們依引導抵達社區收容處。這次住家已列撤離範圍，不因暫時沒下雨就回去。','disaster',[
+  good('登記並等待後續指示，不自行返家','你們先確認安置與照護需求，返家仍需後續安排。','tArrived'),
+  wrong('看天氣還好，現在就回家','你留下等待指示，不以眼前雨勢取代撤離安排。')]),
+ tSummary:q('不是每一次風雨，都要同一條路','小晴把「留家」與「撤離」畫成兩條線。阿嬤補上一句：「先看我們這裡的指示。」','mind',[
+  good('記下此次條件，約定平時檢查儲備與資訊','你們學的是依條件行動，沒有把留家或外出當成永遠正確。','tLesson'),
+  good('列出還缺的用品，下次一起補齊','你們找到一件日常可以完成的準備。','reflection')]),
+ cInspect:q('拆開訊息裡的催促','【全為模擬】訊息自稱帳號中心，卻來自陌生來源，要求立即交出密碼與驗證碼。顯示名稱或排版並不能證明身分。','info',[
+  good('不點連結、不提供資料，另從已知官方管道查證','你把急迫語氣與身分證據分開；日期看似新也不代表真實。','cInspected'),
+  wrong('有官方圖樣，就照它要求輸入','你停止操作，改用自己已知的官方管道。遊戲不會蒐集真實資料。')]),
+ cOfficial:q('從自己認得的入口查證','你自行開啟原本使用的官方 App 或已知網站，確認是否有相同通知；不沿可疑訊息內的連結進入。','info',[
+  good('查看官方通知，必要時透過官方支援確認','模擬查證結果：沒有這則停用通知。你提醒家人不要回覆訊息。','cVerified'),
+  wrong('回訊息問對方是不是官方','詢問寄件者無法獨立驗證身分。你改從已知官方管道確認。')]),
+ cAccount:q('家人有沒有已經提供資料？','這次尚未交出敏感資料。你們從已知官方管道查看安全設定，確認密碼保護與兩步驟驗證。','account',[
+  good('依官方流程檢查安全活動、裝置及帳戶保護','若已外洩，應立即經官方管道變更密碼、處理陌生裝置與帳戶救援；不同服務以各自官方步驟為準。遊戲只模擬，不操作真帳戶。','cSecured'),
+  wrong('刪掉簡訊，就當作資料不可能外洩','刪訊息不能收回已提供的資料。你改經官方流程檢查與保護帳戶。')]),
+ cWifi:q('「客服」要你掃碼裝支援程式','對方接著傳來 QR code，要求安裝不明 App，還推薦陌生免費 Wi-Fi。此畫面沒有可掃描的真實碼。','info',[
+  good('不掃、不下載、不連陌生網路，停用不用的連線','你拒絕不明工具，改走可信的支援管道。','cConnectionSafe'),
+  wrong('照做，讓對方遠端幫忙','你停止安裝與連線，改使用可信管道，不交出裝置操作權。')]),
+ cBackup:q('照片還在，不代表備份能用','你打開模擬備份清單。家人想確認重要照片與聯絡資料是否有備份，也記得更新軟體。','info',[
+  good('定期備份與更新，確認需要時能取回資料','你們把備份檢查排入日常；遊戲不存取實際檔案，也不保證恢復外洩資料。','cBackupChecked'),
+  wrong('把密碼和所有證件傳給群組當備份','你不公開敏感資料，改依可信服務的安全方式備份必要檔案。')]),
+ cFamily:q('爸爸收到另一則可疑訊息','【模擬】爸爸收到自稱是你傳出的怪訊息，尚未確認來源，也不能因此判定你的帳戶已被盜。你們想建立不靠同一則訊息確認的習慣。','info',[
+  good('改用事先已知的聯絡方式確認，提醒別轉傳或交資料','你沒有怪罪差點受騙的家人，一起建立查證與提醒方式。','cFamilySafe'),
+  wrong('同一帳號回覆說是真的，就信了','帳號可能被盜用；你改從另一個已知管道確認，不繼續擴散。')]),
+ cPrivacy:q('回報時，要附上多少資料？','你想向官方支援回報可疑訊息，也提醒親友。不要公開密碼、驗證碼、完整證件或他人的個資。','info',[
+  good('只經可信管道提供必要資料，分享時遮蔽敏感內容','你區分支援回報與公開提醒，不把敏感資料散布到群組。','cPrivacySafe'),
+  wrong('公開完整截圖，讓所有人幫忙看','你先遮蔽敏感內容，改向可信管道回報。')]),
+ cSummary:q('先停一下，讓查證有時間','阿嬤說：「以後有人催，我先找認得的入口。」小晴想把今天的步驟貼在家庭記事本。','mind',[
+  good('記下停止、獨立查證、保護帳戶與提醒家人','你們把這次練習變成可以一起使用的習慣。','cLesson'),
+  good('先約好遇到可疑要求時互相詢問','你們保留求助空間，不責怪需要協助的人。','reflection')]),
+ xNeeds:q('先安頓每個人的需要','你們已到本次安排的安全位置。阿嬤想確認個人照護用品，小晴想知道接下來在哪裡休息。','prepare',[
+  {...good('取用已備好的個人用品，依原專業指示使用','你用上事先準備的用品；仍應依個別需求與專業指示安排。','careSettled'),requires:'packedMedicine'},
+  good('沒有帶齊，向現場人員或可信支援管道說明需求','你沒有自行找藥、改藥或返回危險處取物，先尋求合適協助。','careHelp'),
+  wrong('大家需求都相同，不必詢問','你重新聽家人說明需要，將缺項列入後續協助。')])
+});
+function isExpandedState(s){return !!s&&EXPANDED_ROUTES.includes(s.route)&&s.chapter?.kind===s.route&&s.chapter.revision===1;}
+const step=(id,stage,x,y,label)=>({id,stage,x,y,label});
+function expandedSteps(s){
+ const end=(last)=>[step('xNeeds','shelter',700,300,'用品與照護'),step('child','shelter',280,300,'聽家人說說話'),step('contact','shelter',700,390,'簡短報平安'),step(last,'shelter',480,230,'家庭小結')];
+ switch(s.route){
+  case 'air':return [step('air','crisis',450,480,'防空警報'),step('aRoute','crisis',770,210,'確認所在與通道'),step('aEntry','street',740,260,'防空避難入口'),step('aPosture','bunker',280,300,'室內避難姿勢'),step('aRumor','bunker',700,300,'查證解除傳言'),step('aClearance','bunker',480,230,'解除與後續安排'),...end('aSummary')];
+  case 'tsunami':return [step('tsunami','crisis',450,480,'海嘯警報'),step('nRoute','street',440,310,'往高處的步道'),step('nFamily','street',340,420,'確認同行安排'),step('nHigh','street',440,165,'抵達內陸高處'),step('nWait','shelter',280,300,'先別返回海岸'),step('nUpdate','shelter',700,300,'確認最新安排'),...(s.chapter.variant?[step('nTransfer','street',740,420,'依指引到收容處')]:[]),...end('nSummary')];
+  case 'typhoon':return [step('typhoon','crisis',450,480,'風雨前的通知'),step('tChecklist','crisis',290,210,'盤點居家儲備'),step('tPower','crisis',770,210,'檢查備援資訊'),step('tFamily','crisis',510,390,'家人的需要'),step('tUpdate','crisis',360,480,'確認留或走'),...(s.chapter.variant?[step('tRoad','street',440,310,'指定撤離步道'),step('tArrival','street',740,420,'社區收容處')]:[step('tStay','shelter',480,230,'在家避風')]),...end('tSummary')];
+  case 'cyber':return [step('cyber','crisis',450,480,'可疑帳號簡訊'),step('cInspect','crisis',770,210,'拆解訊息線索'),step('cOfficial','crisis',290,210,'自行官方查證'),step('cAccount','crisis',510,390,'檢查帳戶安全'),step('cWifi','crisis',800,460,'可疑客服工具'),step('cBackup','crisis',380,200,'模擬備份清單'),step('cFamily','shelter',280,300,'家人交叉確認'),step('cPrivacy','shelter',700,300,'回報與個資'),step('contact','shelter',700,390,'簡短通知親友'),step('cSummary','shelter',480,230,'家庭小結')];
+  default:return [];
+ }
+}
+function expandedTask(s){return expandedSteps(s).find(p=>!s.done.includes(p.id))??null;}
+function expandedCode(s){return `${{air:'A',tsunami:'N',typhoon:'T',cyber:'C'}[s.route]}-${s.chapter.variant+1}`;}
+function expandedLocked(s){return isExpandedState(s)&&s.stage==='bunker'&&!s.done.includes('aClearance');}
+function resolveExpandedEvent(s,id,e){
+ if(id==='cyber')e.choices[1]={...e.choices[1],result:'【模擬劇情】你在可疑頁面提供了密碼與驗證碼；遊戲沒有蒐集真實資料。先停止操作，接著從已知官方管道保護帳戶，這個選擇會影響後續情境。'};
+ if(id==='air'&&s.chapter.variant)e.text='【防空情境演練，非即時警報】平時準備的片段結束；此刻你和家人正在外出途中收到警報，附近有標示的防空空間與已確認可通行的通道。不安排穿越街區回家取物。';
+ if(id==='typhoon')e.text='【颱風演練・風雨前】所在地發布颱風警報。你們先確認儲備、家人需要與備援資訊，接著查看所在地最新警戒與撤離安排；此時尚未決定留或走。';
+ if(id==='typhoon')e.choices=[good('取消觀浪與不必要外出，先確認準備與所在地安排','你們先在家中檢查用品，持續留意正式更新。','tStarted'),wrong('先去海邊拍照再回來','你取消觀浪，先確認家人與所在地安排。')];
+ if(id==='tUpdate'&&s.chapter.variant)e.text='【虛構劇情更新・風雨前】所在地已發布預防性撤離指示；現場確認指定路線可通行，並可安排家人的行動協助。此時仍未有強風豪雨，請配合人員前往收容處，不等災情出現才離開。';
+ if(id==='nUpdate'&&s.chapter.variant)e.text='【虛構劇情更新】官方海嘯警報已正式解除，但住家暫不宜停留；現場確認通往收容處的路線可通行，接著配合人員轉往安置。解除不代表可以任意返回沿海住家。';
+ if(id==='cAccount'&&(s.chapter.variant||!s.flags.includes('cyberAware')))e.text='【全為模擬】家人表示先前已在可疑頁面提供密碼。停止操作後，立即經自己已知的官方管道變更外洩及重複使用的密碼，檢查安全活動、陌生裝置及備援資料；若無法登入，使用該服務官方救援流程。遊戲不輸入或修改真實帳戶。';
+ if(id==='cFamily')e.choices[0].flags=[...e.choices[0].flags,'comfort'];
+ if(id==='cAccount')e.choices.push(good('請可信的人陪同，自己從官方支援確認帳戶狀況','你選擇求助，但不把密碼或驗證碼交給陪同者；依該服務官方流程確認下一步。','cRecoveryHelp'));
+ if(id==='child'){
+  e.text='家人已在本次安排的安全處，小晴說起剛才的害怕。你想怎麼回應？';
+  if(s.flags.includes('packedToy'))e.choices.push({...good('拿出手邊的小熊，聽她說說話','熟悉的小物配合傾聽，讓她知道有人陪伴。','comfort'),requires:'packedToy'});
+ }
+ if(id==='contact'&&s.route==='cyber'){e.title='提醒親友，先別照可疑訊息做';e.text='你們已完成這次模擬處理，準備透過已知聯絡方式提醒親友，不公開敏感資料、不轉貼可疑連結。';}
+ return e;
+}
+function expandedEnding(s){
+ const helped=s.flags.includes('careHelp')||s.flags.includes('cRecoveryHelp'),prepared=s.flags.includes('bag')&&s.flags.includes('plan');
+ const titles={air:['先留下，等到可靠的下一步','就近的選擇，讓彼此安頓'],tsunami:['在高處，等到明確安排','解除之後，還有安置的一段路'],typhoon:['留在家裡，也持續留意','在風雨前，依指引安頓'],cyber:['沒有交出去的那份資料','發現外洩，從官方流程開始']};
+ if(s.risk>=5)return {icon:'🌱',title:'把猶豫，變成下次的準備',text:'這次幾個選擇需要補救。回顧會保留當時的決定與解析，找一件能和家人一起改善的事。'};
+ if(helped&&s.route==='cyber')return {icon:'🤝',title:'不必獨自處理，從可信支援開始',text:'你選擇找可信的人陪同，仍由自己從已知官方管道確認帳戶狀況，不把資料交給陌生客服。'};
+ if(helped)return {icon:'🤝',title:'用品沒帶齊，也記得尋求協助',text:'你沒有憑空變出用品，也沒有返回危險處取物。先說明需要，是這次重要的一步。'};
+ if(prepared&&s.flags.includes('comfort'))return {icon:'🏡',title:`有準備的彼此 · ${CHAPTER_TITLES[s.route]}`,text:'事前用品、聯絡約定與陪伴都在這次故事裡留下影響；這不是對真實災害結果的保證。'};
+ return {icon:'☀️',title:titles[s.route][s.chapter.variant],text:'你完成了本次條件下的練習。看看家人的後日談，把一個具體步驟帶回日常。'};
+}
+function expandedEpilogues(s){
+ const has=id=>s.flags.includes(id);
+ return [
+  {who:'這次走過的路',text:`${s.route==='cyber'&&!has('cyberAware')?'模擬選擇中已提供資料，接著處理帳戶保護':CHAPTER_VARIANTS[s.route][s.chapter.variant]}。${s.route==='air'?'等待正式解除後，再確認後續安排。':s.route==='tsunami'?'抵達高處沒有擅自返回沿海；後續依正式更新。':s.route==='typhoon'?'這次留或走由明確的住家條件與所在地指示決定。':'全程是模擬查證，未要求輸入密碼、驗證碼或操作真帳戶。'}`},
+  {who:'小晴與家人的感受',text:has('comfort')?'你留下時間傾聽，不要求家人立刻不害怕。':'你們發現事情處理完，也需要時間聽彼此說話。'},
+  {who:'準備留下的影響',text:s.route==='cyber'?(has('cBackupChecked')?'你們把備份與更新列入日常，仍需平時確認能否取回資料。':'你們把備份與更新列為下一次要補上的步驟。'):has('careSettled')?'備好的個人用品這次派上用場；仍按原專業指示使用。':'這次需要另外確認用品與協助，沒有把未帶的物品當作已經擁有。'},
+  {who:'資訊與下一次約定',text:has('plan')?'平時的家庭約定仍在；你們準備再確認所在地的實際資訊管道。':'你們把家庭聯絡與資訊備案，列為回到日常後要一起完成的事。'}
+ ];
 }
 
 const $=s=>document.querySelector(s),canvas=$('#world'),ctx=canvas.getContext('2d'),dialog=$('#dialog'),storage='together-safe-v2',joystickEl=$('#joystick'),joystickThumb=$('#joystick-thumb');
@@ -366,7 +526,9 @@ const stick={pointerId:null,x:0,y:0};
 let viewZoom=1,translationLanguage='zh-TW';
 try{translationLanguage=localStorage.getItem('together-safe-language')||'zh-TW';}catch{}
 const isMilitaryChapter=()=>isMilitaryState(state);
-const isInteractiveChapter=()=>isChapter()||isMilitaryChapter();
+const isExpandedChapter=()=>isExpandedState(state);
+const isInteractiveChapter=()=>isChapter()||isMilitaryChapter()||isExpandedChapter();
+const stationaryChapter=()=>expandedLocked(state)||(isMilitaryChapter()&&['bunker','cover'].includes(state.stage));
 const isChapter=()=>state.route==='quake'&&state.chapter?.revision===1;
 const prep=['bag','pantry','family','phone','neighbor'];
 const inventory={bag:'🎒 必要用品避難包',stock:'🥫 居家循環儲備',plan:'📝 家庭聯絡與集合約定',verified:'🔎 訊息查證習慣',neighbor:'🤝 鄰里互助安排',light:'🔦 照明與備援資訊',stairs:'↘ 安全樓梯',comfort:'♡ 陪伴家人的方法',packedLight:'✦ 背包裡的手電筒',houseLight:'✦ 家中備用手電筒',packedMedicine:'✚ 阿嬤的照護用品',packedPapers:'▧ 證件與紙本聯絡卡',packedRadio:'▣ 可攜式收音機',packedToy:'♡ 小晴的小熊',familyLocated:'⌂ 爸爸的下落已確認',mVerified:'🔎 已查證來源',mBroadcastKnown:'▣ 所在地指引已確認',mAirCleared:'⌂ 防空解除與後續安排',mPrivacyGuard:'◇ 不公開軍事動態'};
@@ -399,12 +561,13 @@ function resizeWorld(){resetJoystick();
 }
 $('#camera-toggle').onclick=()=>{viewZoom=viewZoom===1?1.8:1;$('#camera-toggle').textContent=viewZoom===1?'放大地圖':'地圖總覽';};
 window.addEventListener('resize',resizeWorld);resizeWorld();
-function welcome(){open(`<span class="pill">一場可以重新開始的練習</span><h2 id="dialog-title">今天，會遇見什麼呢？</h2><p>在家中與街區自由移動，靠近發光標記互動。每局隨機安排一個主要危機，搭配兩個日常支線；也可以指定情境練習。地震與軍事章節加入物件操作、家庭分支與後日談。</p><div class="summary">電腦：方向鍵 / WASD 移動，E 或空白鍵互動。<br>手機：點地面行走、點標記互動，或拖曳地圖下方的透明搖桿。<br>沒有操作倒數，隨時停下來想一想。</div><div class="choices"><button class="primary" data-route="quake">✦ 地震示範章節 · 燈熄了，約定還亮著</button><button class="primary" id="military-routes">◇ 軍事章節 · 斷訊之後，仍有彼此</button><button class="choice" data-route="random">✳ 隨機開始今天的故事</button></div><details class="route-picker"><summary>指定情境練習 · 6 種路線</summary><div class="choices">${Object.entries(ROUTES).map(([id,r])=>`<button class="choice" data-route="${id}">${r.icon} ${r.name}<br><small>${r.desc}</small></button>`).join('')}</div></details><p class="source">純屬教育演練，非即時災情。地圖為虛構；實際行動依所在地警報與現場指示。</p>`);dialog.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{state=initialState(b.dataset.route==='random'?selectRoute():b.dataset.route);active=true;close();update();save();});bind('#military-routes',militaryPicker);}
+function welcome(){open(`<span class="pill">一場可以重新開始的練習</span><h2 id="dialog-title">今天，會遇見什麼呢？</h2><p>在家中與街區自由移動，靠近發光標記互動。每局隨機安排一個主要危機，搭配兩個日常支線；也可以指定情境練習。六種情境都有完整章節、家庭分支與後日談。</p><div class="summary">電腦：方向鍵 / WASD 移動，E 或空白鍵互動。<br>手機：點地面行走、點標記互動，或拖曳地圖下方的透明搖桿。<br>沒有操作倒數，隨時停下來想一想。</div><div class="choices"><button class="primary" data-route="quake">✦ 地震示範章節 · 燈熄了，約定還亮著</button><button class="primary" id="military-routes">◇ 軍事章節 · 斷訊之後，仍有彼此</button><button class="choice" data-route="random">✳ 隨機開始今天的故事</button></div><details class="route-picker"><summary>指定情境練習 · 6 種路線</summary><div class="choices">${Object.entries(ROUTES).map(([id,r])=>`<button class="choice" data-route="${id}">${r.icon} ${r.name}<br><small>${r.desc}</small></button>`).join('')}</div></details><p class="source">純屬教育演練，非即時災情。地圖為虛構；實際行動依所在地警報與現場指示。</p>`);dialog.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{const selected=b.dataset.route==='random'?selectRoute():b.dataset.route;if(EXPANDED_ROUTES.includes(selected)&&b.dataset.route!=='random'){expandedPicker(selected);return;}state=initialState(selected);active=true;close();update();save();});bind('#military-routes',militaryPicker);}
 function route(){return ROUTES[state.route];}
-function update(){updateFamilyStatus();joystickEl.setAttribute('aria-disabled',String(!active||state.ended||!!(isMilitaryChapter()&&['bunker','cover'].includes(state.stage))));$('#interact').innerHTML=isMilitaryChapter()&&['bunker','cover'].includes(state.stage)?'確認目前情境 <kbd>E</kbd>':'與附近物件互動 <kbd>E</kbd>';const street=state.stage==='street',final=state.stage==='shelter',r=route();$('#chapter').textContent=state.stage==='bunker'?'02 / 防空警報中':state.stage==='cover'?'02 / 暫時掩蔽':state.ended?'03 / 今天的回顧':final?'03 / 安頓與陪伴':street?'02 / 依指引避難':state.stage==='prepare'?'01 / 平時的小小準備':'02 / 危機來臨時';$('#route-label').textContent=state.stage==='prepare'?'今天的故事尚未揭曉':r.name+(isMilitaryChapter()?` · ${militaryCode(state)}`:'');$('#readiness').textContent=state.ready;$('#ready-bar').value=state.ready;$('#care').textContent=state.care;$('#care-bar').value=state.care;$('#inventory').innerHTML=Object.entries(inventory).filter(([f])=>state.flags.includes(f)).map(([,label])=>`<li>${label}</li>`).join('')||'<li class="muted">先從一件小事開始。</li>';$('#journal').innerHTML=state.history.slice(-5).map(h=>`<li>${EVENTS[h.id].title}</li>`).join('')||'<li class="muted">走近發光的物件，開始互動。</li>';$('#map-tag').textContent=state.stage==='bunker'?'社區防空空間 · 警報尚未解除':state.stage==='cover'?'安全掩蔽處 · 等待可信通行指引':isMilitaryChapter()&&final&&state.chapter.scenario==='stay'?'家中安全處 · 持續確認更新':street?'青禾里 · 虛構練習街區':final?r.place:'我們的家 · 平時準備';$('#mission').textContent=isMilitaryChapter()?militaryTask(state).label:isChapter()?chapterMission():state.ended?'今天的練習完成了。把一件準備帶回生活。':final?'和家人說說話，再用手機報平安。':street?`依此次指示，前往「${r.place}」。`:state.stage==='prepare'?`探索 5 個準備點（${prep.filter(id=>state.done.includes(id)).length}/5），也可查看本局支線，完成後到玄關出發。`:state.route==='air'?'走到樓梯口，確認避難路線。':state.done.includes('power')?'走到玄關，依指示準備撤離。':'先走到收音機旁，了解斷電斷訊後的下一步。';}
+function update(){updateFamilyStatus();joystickEl.setAttribute('aria-disabled',String(!active||state.ended||!!(stationaryChapter())));$('#interact').innerHTML=stationaryChapter()?'確認目前情境 <kbd>E</kbd>':'與附近物件互動 <kbd>E</kbd>';const street=state.stage==='street',final=state.stage==='shelter',r=route();$('#chapter').textContent=state.stage==='bunker'?'02 / 防空警報中':state.stage==='cover'?'02 / 暫時掩蔽':state.ended?'03 / 今天的回顧':final?'03 / 安頓與陪伴':street?'02 / 依指引避難':state.stage==='prepare'?'01 / 平時的小小準備':'02 / 危機來臨時';$('#route-label').textContent=state.stage==='prepare'?'今天的故事尚未揭曉':r.name+(isMilitaryChapter()?` · ${militaryCode(state)}`:isExpandedChapter()?` · ${expandedCode(state)}`:'');$('#readiness').textContent=state.ready;$('#ready-bar').value=state.ready;$('#care').textContent=state.care;$('#care-bar').value=state.care;$('#inventory').innerHTML=Object.entries(inventory).filter(([f])=>state.flags.includes(f)).map(([,label])=>`<li>${label}</li>`).join('')||'<li class="muted">先從一件小事開始。</li>';$('#journal').innerHTML=state.history.slice(-5).map(h=>`<li>${EVENTS[h.id].title}</li>`).join('')||'<li class="muted">走近發光的物件，開始互動。</li>';$('#map-tag').textContent=state.stage==='bunker'?'社區防空空間 · 警報尚未解除':state.stage==='cover'?'安全掩蔽處 · 等待可信通行指引':isMilitaryChapter()&&final&&state.chapter.scenario==='stay'?'家中安全處 · 持續確認更新':street?'青禾里 · 虛構練習街區':final?r.place:'我們的家 · 平時準備';if(isExpandedChapter())$('#map-tag').textContent=expandedPlace();$('#mission').textContent=isExpandedChapter()?expandedMission():isMilitaryChapter()?militaryTask(state).label:isChapter()?chapterMission():state.ended?'今天的練習完成了。把一件準備帶回生活。':final?'和家人說說話，再用手機報平安。':street?`依此次指示，前往「${r.place}」。`:state.stage==='prepare'?`探索 5 個準備點（${prep.filter(id=>state.done.includes(id)).length}/5），也可查看本局支線，完成後到玄關出發。`:state.route==='air'?'走到樓梯口，確認避難路線。':state.done.includes('power')?'走到玄關，依指示準備撤離。':'先走到收音機旁，了解斷電斷訊後的下一步。';}
 function event(id,next){if(state.done.includes(id)){toast('這件事已記錄在行動簿裡。');return;}if(isInteractiveChapter()&&id==='bag'&&!state.done.includes('bag')){openPack();return;}const e=resolveEvent(state,id);if(id==='power'&&state.route==='military'){e.title='網路斷斷續續';e.text='你暫時在遠離門窗的安全處，手機網路不穩。如何取得下一步可靠資訊？';}if(id==='shelter'&&state.route==='military'){e.title='走進社區救濟站';e.text='這次劇情中的住家已不宜停留。現場人員確認路線安全後，引導你到政府開設的救濟站。';}if(id==='child'&&!route().street)e.text=e.text.replace('本次安排的避難地點','家中安全處');if(id==='child')e.text+=state.flags.includes('bag')?' 你拿出事先準備的必要用品，讓家人先安頓下來。':' 你發現必要用品還不齊，先向現場人員或可信管道確認可用協助。';open(`<span class="pill">${state.stage==='prepare'?'平時準備':'情境選擇'}</span><h2 id="dialog-title">${e.title}</h2><p>${e.text}</p><div class="choices">${e.choices.map((c,i)=>`<button class="choice" data-choice="${i}" ${availableChoice(state,c)?'':'disabled aria-disabled="true"'}>${String.fromCharCode(65+i)}. ${c.text}${availableChoice(state,c)?'':'<small class="locked-note">需要先準備或取得對應物品</small>'}</button>`).join('')}</div>`);dialog.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>{const index=Number(b.dataset.choice),choice=e.choices[index];if(!availableChoice(state,choice))return;state=applyChoice(state,id,index);save();update();const source=SOURCES[e.source];open(`<span class="pill">這一步，帶回生活</span><h2 id="dialog-title">${choice.risk?'多練習一次，就多一份把握。':'你為平安，多做了一步。'}</h2><p>${choice.result}</p><p class="source">知識依據：<a href="${source.url}" target="_blank" rel="noopener">${source.title} ↗</a><br>本情節及分數為原創教學設計，並非官方風險評估。</p><button id="continue" class="primary">繼續今天的故事 →</button>`);bind('#continue',()=>{close();next?.();update();save();});});}
 function updateFamilyStatus(){
  const node=$('#family-status');if(!node)return;
+ if(isExpandedChapter()){node.textContent=state.stage==='prepare'?'一起確認家庭約定與個別用品。':state.route==='cyber'?'家人一起查證、停止可疑操作；不用責怪需要協助的人。':state.flags.includes('comfort')?'你留了時間傾聽家人，也會繼續確認後續安排。':'家人依本次指引同行；留意照護用品與陪伴的需要。';return;}
  if(!isInteractiveChapter()){node.textContent='留意家人需求，依當次情境一起行動。';return;}
  node.innerHTML=`<b>小晴</b> ${state.flags.includes('comfort')?'有人聽她說話':state.flags.includes('childRole')?'一起記住約定與標示':'想知道自己能幫什麼忙'}<br><b>阿嬤</b> ${state.flags.includes('careSettled')?'照護需求已確認':'需要確認個人用品'}<br><b>爸爸</b> ${state.flags.includes('familyLocated')?(isMilitaryChapter()?(state.chapter.scenario==='stay'?'已確認在里辦公處安全停留':'已確認在救濟站'):'已確認在收容處'):state.stage==='prepare'?'出門到里辦公處辦事':'暫時聯絡不上，別分頭冒險尋找'}`;
 }
@@ -556,24 +719,25 @@ function restoreMilitaryTransition(){
 function toStreet(){state.stage='street';state.x=100;state.y=330;update();save();toast('點地面行走，靠近入口標記互動。');if(isMilitaryChapter())resumeMilitaryStreet();}
 function settle(){state.stage='shelter';state.x=460;state.y=420;update();save();if(isMilitaryChapter()){toast(state.chapter.scenario==='stay'?'依這次安排留在安全住家，確認生活與照護需求。':'已到達救濟站，依序確認安置與照護需求。');return;}if(state.flags.includes('plan'))toast('你們按照先前的約定，確認家人都已安頓。');else toast('你們先確認彼此狀況，也把聯絡備案記進待辦。');}
 function afterEntry(){if(isMilitaryChapter()){state.x=480;state.y=200;update();save();return;}if(!route().street){settle();return;}if(state.route==='tsunami'){toStreet();return;}state.x=800;state.y=365;update();save();}
-function startCrisis(){state.stage='crisis';save();event(route().entry,afterEntry);}
-function depart(){if(state.stage==='prepare'){if(prep.some(id=>!state.done.includes(id))){open(`<span class="pill">準備好了嗎？</span><h2 id="dialog-title">還有幾件小事可以做。</h2><p>你可以繼續探索，或帶著目前的準備開始演練。少做的準備會反映在最後回顧。</p><div class="choices"><button class="choice" id="back">繼續在家探索</button><button class="choice" id="go">以目前的準備出發 →</button></div>`);bind('#back',close);bind('#go',()=>{close();startCrisis();});}else startCrisis();return;}if(isMilitaryChapter()){militaryDecide();return;}if(isChapter()){if(!state.done.includes('power')){toast('先到照明處，確認腳下與周圍。');return;}if(!state.done.includes('qFamily')){toast('先和小晴、阿嬤確認狀況，再安排下一步。');return;}if(!state.done.includes('qBroadcast')){toast('先操作收音機，確認這次撤離的指引。');return;}event('exit',toStreet);return;}if(state.route==='air')event('elevator',toStreet);else if(!state.done.includes('power'))toast('先確認停電後的資訊與照明，再來玄關。');else event('exit',toStreet);}
-function arrive(kind){if(isMilitaryChapter()){if(kind!=='shelter'||!militaryArrivalReady(state)){toast(militaryTask(state).label);return;}event('mRelief',settle);return;}if(isChapter()&&kind==='shelter'){if(!state.done.includes('debris')){toast('先查看封鎖巷道旁的安全步道指示。');return;}if(!state.flags.includes('familyLocated')){toast('先到聯絡點確認爸爸的下落，讓家人一起安頓。');return;}}const right=route().destination;if(kind!==right){if(state.route==='tsunami')toast('海嘯避難要遠離海岸、往高處。這裡不是本次指定的高處平台。');else if(state.route==='air')toast('本次防空警報尚未解除，請前往有標示的地下防空避難空間。');else toast('這裡不是本次開設的收容／救濟地點。請依任務指示前往。');return;}if(!state.done.includes('rumor')){event('rumor',()=>arrive(kind));return;}event(kind,settle);}
-function finish(){state.ended=true;save();update();const e=isMilitaryChapter()?militaryEnding(state):isChapter()?chapterEnding(state):ending(state);open(`<div class="result-icon">${e.icon}</div><span class="pill">${route().name}${isMilitaryChapter()?` · ${militaryCode(state)}`:''} · 今日結局</span><h2 id="dialog-title">${e.title}</h2><p>${e.text}</p><div class="summary">準備程度 ${state.ready}/100 · 安心與互助 ${state.care}/100<br>你完成了 ${state.done.length} 個情境。分數僅供遊戲回饋，不代表真實安全程度。<br><b>下一步：</b>${!state.flags.includes('bag')?'今天和家人一起檢查避難包。':!state.flags.includes('plan')?'今天和家人約定聯絡方式與集合備案。':'今天和家人確認住家附近的實際避難設施與路線。'}</div>${isInteractiveChapter()?`<section class="epilogues" aria-label="每個人的後日談">${(isMilitaryChapter()?militaryEpilogues(state):chapterEpilogues(state)).map(item=>`<article><h3>${item.who}</h3><p>${item.text}</p></article>`).join('')}</section>`:''}<div class="dialog-actions"><button id="review" class="primary">回顧我的選擇</button><button id="share" class="choice">複製結局文字</button><button id="again" class="choice">再走另一條路線 →</button></div>`);bind('#review',review);bind('#again',welcome);bind('#share',async()=>{const text=`《今天，也要一起平安》${e.title}｜${route().name}${isMilitaryChapter()?` (${militaryCode(state)})`:''}：完成 ${state.done.length} 個情境。一起把準備帶回生活！ ${location.href}`;try{await navigator.clipboard.writeText(text);toast('已複製，可以分享給家人。');}catch{open(`<h2 id="dialog-title">分享今天的結局</h2><p>${text.replaceAll('&','&amp;').replaceAll('<','&lt;')}</p><button class="primary" id="close">返回地圖</button>`);bind('#close',close);}});}
+function startCrisis(){state.stage='crisis';save();event(route().entry,isExpandedChapter()?resumeExpanded:afterEntry);}
+function depart(){if(isExpandedChapter()&&state.stage!=='prepare'){toast(expandedMission());return;}if(state.stage==='prepare'){if(prep.some(id=>!state.done.includes(id))){open(`<span class="pill">準備好了嗎？</span><h2 id="dialog-title">還有幾件小事可以做。</h2><p>你可以繼續探索，或帶著目前的準備開始演練。少做的準備會反映在最後回顧。</p><div class="choices"><button class="choice" id="back">繼續在家探索</button><button class="choice" id="go">以目前的準備出發 →</button></div>`);bind('#back',close);bind('#go',()=>{close();startCrisis();});}else startCrisis();return;}if(isMilitaryChapter()){militaryDecide();return;}if(isChapter()){if(!state.done.includes('power')){toast('先到照明處，確認腳下與周圍。');return;}if(!state.done.includes('qFamily')){toast('先和小晴、阿嬤確認狀況，再安排下一步。');return;}if(!state.done.includes('qBroadcast')){toast('先操作收音機，確認這次撤離的指引。');return;}event('exit',toStreet);return;}if(state.route==='air')event('elevator',toStreet);else if(!state.done.includes('power'))toast('先確認停電後的資訊與照明，再來玄關。');else event('exit',toStreet);}
+function arrive(kind){if(isExpandedChapter()){toast(state.route==='tsunami'?'海嘯避難要往指定高處；請依目前任務行動。':expandedMission());return;}if(isMilitaryChapter()){if(kind!=='shelter'||!militaryArrivalReady(state)){toast(militaryTask(state).label);return;}event('mRelief',settle);return;}if(isChapter()&&kind==='shelter'){if(!state.done.includes('debris')){toast('先查看封鎖巷道旁的安全步道指示。');return;}if(!state.flags.includes('familyLocated')){toast('先到聯絡點確認爸爸的下落，讓家人一起安頓。');return;}}const right=route().destination;if(kind!==right){if(state.route==='tsunami')toast('海嘯避難要遠離海岸、往高處。這裡不是本次指定的高處平台。');else if(state.route==='air')toast('本次防空警報尚未解除，請前往有標示的地下防空避難空間。');else toast('這裡不是本次開設的收容／救濟地點。請依任務指示前往。');return;}if(!state.done.includes('rumor')){event('rumor',()=>arrive(kind));return;}event(kind,settle);}
+function finish(){state.ended=true;save();update();const e=isExpandedChapter()?expandedEnding(state):isMilitaryChapter()?militaryEnding(state):isChapter()?chapterEnding(state):ending(state);open(`<div class="result-icon">${e.icon}</div><span class="pill">${route().name}${isMilitaryChapter()?` · ${militaryCode(state)}`:isExpandedChapter()?` · ${expandedCode(state)}`:''} · 今日結局</span><h2 id="dialog-title">${e.title}</h2><p>${e.text}</p><div class="summary">準備程度 ${state.ready}/100 · 安心與互助 ${state.care}/100<br>你完成了 ${state.done.length} 個情境。分數僅供遊戲回饋，不代表真實安全程度。<br><b>下一步：</b>${!state.flags.includes('bag')?'今天和家人一起檢查避難包。':!state.flags.includes('plan')?'今天和家人約定聯絡方式與集合備案。':'今天和家人確認住家附近的實際避難設施與路線。'}</div>${isInteractiveChapter()?`<section class="epilogues" aria-label="每個人的後日談">${(isExpandedChapter()?expandedEpilogues(state):isMilitaryChapter()?militaryEpilogues(state):chapterEpilogues(state)).map(item=>`<article><h3>${item.who}</h3><p>${item.text}</p></article>`).join('')}</section>`:''}<div class="dialog-actions"><button id="review" class="primary">回顧我的選擇</button><button id="share" class="choice">複製結局文字</button><button id="again" class="choice">再走另一條路線 →</button></div>`);bind('#review',review);bind('#again',welcome);bind('#share',async()=>{const text=`《今天，也要一起平安》${e.title}｜${route().name}${isMilitaryChapter()?` (${militaryCode(state)})`:isExpandedChapter()?` (${expandedCode(state)})`:''}：完成 ${state.done.length} 個情境。一起把準備帶回生活！ ${location.href}`;try{await navigator.clipboard.writeText(text);toast('已複製，可以分享給家人。');}catch{open(`<h2 id="dialog-title">分享今天的結局</h2><p>${text.replaceAll('&','&amp;').replaceAll('<','&lt;')}</p><button class="primary" id="close">返回地圖</button>`);bind('#close',close);}});}
 function escapeHtml(value){return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('\"','&quot;').replaceAll("'",'&#39;');}
 function review(){open(`<span class="pill">平安行動簿</span><h2 id="dialog-title">每一步，都留下學習。</h2>${state.history.length?state.history.map(h=>{const e=resolveEvent(state,h.id),c=e.choices[h.index];return `<details><summary>${c.risk?'○':'✓'} ${escapeHtml(h.label||e.title)}</summary><p>你選擇：${escapeHtml(h.decision||c.text)}</p><p>${escapeHtml(h.outcome||c.result)}</p><p class="source"><a href="${SOURCES[e.source].url}" target="_blank" rel="noopener">查看知識依據 ↗</a></p></details>`;}).join(''):'<p>走近物件、做出選擇後，這裡會記錄你的學習。</p>'}<div class="dialog-actions"><button class="primary" id="close">返回地圖</button>${state.ended?'<button class="choice" id="end">查看結局</button>':''}</div>`);bind('#close',close);bind('#end',finish);}
-function help(){open(`<span class="pill">關於這場練習</span><h2 id="dialog-title">把準備，變成一段故事。</h2><p>方向鍵 / WASD 移動，E 或空白鍵互動。也可以點地面自動行走，或點標記走近互動。手機可拖曳半透明搖桿，推得愈遠走得愈快，放手即停；沒有操作倒數。</p><p>六種主情境：地震、防空、海嘯、颱風、軍事侵略與資安。每局隨機選一個，搭配兩個日常支線。地震與軍事章節各有五種主要結局與後日談，其餘路線保留四種練習結局。遊戲會在此瀏覽器自動存檔。</p><p>知識依據為國防部全民防衛動員署「臺灣全民安全指引」官網。情節、地圖、美術與計分為獨立原創；非官方產品，亦不提供即時警報或真實導航。實際災害請依官方警報與現場指示。</p><p class="source">資料查核：2026-10-20。官網資料依其政府資料開放授權宣告利用；未使用手冊插圖或官方標誌。<br><a href="https://prepare.mnd.gov.tw/" target="_blank" rel="noopener">官方安全指引</a> · <a href="https://prepare.mnd.gov.tw/policies" target="_blank" rel="noopener">授權說明</a></p><button class="primary" id="close">回到故事</button>`);bind('#close',close);}
-function spots(){if(isMilitaryChapter()&&state.stage!=='prepare')return militarySpots();if(isChapter()&&state.stage!=='prepare')return chapterSpots();if(state.stage==='street')return [{id:'high',x:440,y:165,label:'高處避難平台',icon:'↑',action:()=>arrive('high')},{id:'debris',x:440,y:310,label:'封鎖巷道',icon:'⚠',action:()=>event('debris')},{id:'park',x:190,y:420,label:'公園入口',icon:'♧',action:()=>event('park')},{id:'bunker',x:740,y:260,label:'防空避難入口',icon:'↘',action:()=>arrive('bunker')},{id:'shelter',x:740,y:420,label:state.route==='military'?'社區救濟站':'社區收容處',icon:'⌂',action:()=>arrive('shelter')},{id:'rumor',x:340,y:420,label:'查看群組',icon:'…',action:()=>event('rumor')}];if(state.stage==='shelter')return [{id:'child',x:280,y:300,label:'家人',icon:'♡',action:()=>event('child')},{id:'contact',x:700,y:300,label:'報平安',icon:'▤',action:()=>{if(!state.done.includes('child'))toast('先陪家人說說話，再一起報平安。');else event('contact',finish);}},{id:'end',x:480,y:180,label:'今日回顧',icon:'✓',action:()=>{if(state.done.includes('contact'))finish();else toast('先和家人互動，再報平安，完成今天的故事。');}}];const list=[{id:'bag',x:140,y:290,label:'避難包',icon:'▣'},{id:'pantry',x:290,y:210,label:'儲備櫃',icon:'▥'},{id:'family',x:510,y:390,label:'家人',icon:'♡'},{id:'phone',x:770,y:210,label:'家庭群組',icon:'…'},{id:'neighbor',x:800,y:460,label:'林阿姨',icon:'♧'}].map(p=>({...p,action:()=>event(p.id)}));if(state.stage==='prepare')return [...list,...state.sideEvents.filter(id=>id!=='neighbor').map((id,i)=>({id,x:380+i*220,y:200,label:{backup:'備份資料',wifi:'陌生網路',careSupplies:'照護用品'}[id],icon:'✳',action:()=>event(id)})),{id:'door',x:450,y:500,label:'準備出發',icon:'→',action:depart}];return [{id:'power',x:730,y:300,label:'照明與收音機',icon:'▤',action:()=>event('power')},{id:'door',x:450,y:500,label:state.route==='air'?'前往安全樓梯':'撤離玄關',icon:'→',action:depart}].filter(p=>state.route!=='air'||p.id==='door');}
-function obstacles(){if(state.stage==='street')return [...(isMilitaryChapter()?[{x:590,y:250,w:300,h:110}]:[]),{x:60,y:75,w:260,h:155},{x:610,y:75,w:280,h:150},{x:600,y:470,w:290,h:80},{x:65,y:475,w:220,h:75},{x:470,y:235,w:100,h:125}];if((['shelter','bunker','cover'].includes(state.stage))&&!(isMilitaryChapter()&&state.stage==='shelter'&&state.chapter.scenario==='stay'))return [{x:100,y:80,w:260,h:120},{x:600,y:80,w:260,h:120},{x:100,y:440,w:200,h:85},{x:650,y:440,w:180,h:85}];return [{x:70,y:100,w:140,h:120},{x:250,y:95,w:110,h:70},{x:430,y:265,w:160,h:85},{x:680,y:95,w:180,h:70},{x:80,y:440,w:180,h:85},{x:650,y:400,w:85,h:110}];}
+function help(){open(`<span class="pill">關於這場練習</span><h2 id="dialog-title">把準備，變成一段故事。</h2><p>方向鍵 / WASD 移動，E 或空白鍵互動。也可以點地面自動行走，或點標記走近互動。手機可拖曳半透明搖桿，推得愈遠走得愈快，放手即停；沒有操作倒數。</p><p>六種主情境：地震、防空、海嘯、颱風、軍事侵略與資安。每局隨機選一個，搭配兩個日常支線。地震與軍事章節各有五種主要結局與後日談，防空、海嘯、颱風與資安也有條件分支、互動與後日談；舊存檔保留原簡短路線。遊戲會在此瀏覽器自動存檔。</p><p>知識依據為國防部全民防衛動員署「臺灣全民安全指引」官網。情節、地圖、美術與計分為獨立原創；非官方產品，亦不提供即時警報或真實導航。實際災害請依官方警報與現場指示。</p><p class="source">新增四章資料查核：2026-12-15；其他內容：2026-10-20。官網資料依其政府資料開放授權宣告利用；未使用手冊插圖或官方標誌。<br><a href="https://prepare.mnd.gov.tw/" target="_blank" rel="noopener">官方安全指引</a> · <a href="https://prepare.mnd.gov.tw/policies" target="_blank" rel="noopener">授權說明</a></p><button class="primary" id="close">回到故事</button>`);bind('#close',close);}
+function spots(){if(isExpandedChapter()&&state.stage!=='prepare')return expandedSpots();if(isMilitaryChapter()&&state.stage!=='prepare')return militarySpots();if(isChapter()&&state.stage!=='prepare')return chapterSpots();if(state.stage==='street')return [{id:'high',x:440,y:165,label:'高處避難平台',icon:'↑',action:()=>arrive('high')},{id:'debris',x:440,y:310,label:'封鎖巷道',icon:'⚠',action:()=>event('debris')},{id:'park',x:190,y:420,label:'公園入口',icon:'♧',action:()=>event('park')},{id:'bunker',x:740,y:260,label:'防空避難入口',icon:'↘',action:()=>arrive('bunker')},{id:'shelter',x:740,y:420,label:state.route==='military'?'社區救濟站':'社區收容處',icon:'⌂',action:()=>arrive('shelter')},{id:'rumor',x:340,y:420,label:'查看群組',icon:'…',action:()=>event('rumor')}];if(state.stage==='shelter')return [{id:'child',x:280,y:300,label:'家人',icon:'♡',action:()=>event('child')},{id:'contact',x:700,y:300,label:'報平安',icon:'▤',action:()=>{if(!state.done.includes('child'))toast('先陪家人說說話，再一起報平安。');else event('contact',finish);}},{id:'end',x:480,y:180,label:'今日回顧',icon:'✓',action:()=>{if(state.done.includes('contact'))finish();else toast('先和家人互動，再報平安，完成今天的故事。');}}];const list=[{id:'bag',x:140,y:290,label:'避難包',icon:'▣'},{id:'pantry',x:290,y:210,label:'儲備櫃',icon:'▥'},{id:'family',x:510,y:390,label:'家人',icon:'♡'},{id:'phone',x:770,y:210,label:'家庭群組',icon:'…'},{id:'neighbor',x:800,y:460,label:'林阿姨',icon:'♧'}].map(p=>({...p,action:()=>event(p.id)}));if(state.stage==='prepare')return [...list,...state.sideEvents.filter(id=>id!=='neighbor').map((id,i)=>({id,x:380+i*220,y:200,label:{backup:'備份資料',wifi:'陌生網路',careSupplies:'照護用品'}[id],icon:'✳',action:()=>event(id)})),{id:'door',x:450,y:500,label:'準備出發',icon:'→',action:depart}];return [{id:'power',x:730,y:300,label:'照明與收音機',icon:'▤',action:()=>event('power')},{id:'door',x:450,y:500,label:state.route==='air'?'前往安全樓梯':'撤離玄關',icon:'→',action:depart}].filter(p=>state.route!=='air'||p.id==='door');}
+function homeInterior(){return state.stage==='shelter'&&((isMilitaryChapter()&&state.chapter.scenario==='stay')||(isExpandedChapter()&&(state.route==='cyber'||state.route==='typhoon'&&!state.chapter.variant)));}
+function obstacles(){if(state.stage==='street')return [...(isMilitaryChapter()?[{x:590,y:250,w:300,h:110}]:[]),{x:60,y:75,w:260,h:155},{x:610,y:75,w:280,h:150},{x:600,y:470,w:290,h:80},{x:65,y:475,w:220,h:75},{x:470,y:235,w:100,h:125}];if((['shelter','bunker','cover'].includes(state.stage))&&!homeInterior())return [{x:100,y:80,w:260,h:120},{x:600,y:80,w:260,h:120},{x:100,y:440,w:200,h:85},{x:650,y:440,w:180,h:85}];return [{x:70,y:100,w:140,h:120},{x:250,y:95,w:110,h:70},{x:430,y:265,w:160,h:85},{x:680,y:95,w:180,h:70},{x:80,y:440,w:180,h:85},{x:650,y:400,w:85,h:110}];}
 function walkable(x,y){return x>=30&&x<=930&&y>=65&&y<=565&&!obstacles().some(o=>x>o.x-14&&x<o.x+o.w+14&&y>o.y-14&&y<o.y+o.h+14);}
-function navigate(x,y,target){if(isMilitaryChapter()&&['bunker','cover'].includes(state.stage)){if(target)target.action();else toast('保持在安全掩蔽位置，按 E 或點情境標記確認下一步。');return;}const cell=20,start=[Math.round(state.x/cell),Math.round(state.y/cell)],goal=[Math.round(x/cell),Math.round(y/cell)];if(!walkable(goal[0]*cell,goal[1]*cell)){toast('這裡不能直接通過，請點可通行的地面。');return;}const key=(a,b)=>`${a},${b}`,queue=[start],seen=new Map([[key(...start),null]]);let found=null;for(let i=0;i<queue.length;i++){const [a,b]=queue[i];if(a===goal[0]&&b===goal[1]){found=[a,b];break;}for(const [dx,dy]of [[1,0],[-1,0],[0,1],[0,-1]]){const n=[a+dx,b+dy],k=key(...n);if(!seen.has(k)&&walkable(n[0]*cell,n[1]*cell)){seen.set(k,[a,b]);queue.push(n);}}}if(found){const steps=[];for(let n=found;seen.get(key(...n));n=seen.get(key(...n)))steps.push({x:n[0]*cell,y:n[1]*cell});path=steps.reverse();autoTarget=target;if(!path.length&&target)target.action();}else toast('找不到可通行路線，請換個位置。');}
+function navigate(x,y,target){if(stationaryChapter()){if(target)target.action();else toast('保持在安全掩蔽位置，按 E 或點情境標記確認下一步。');return;}const cell=20,start=[Math.round(state.x/cell),Math.round(state.y/cell)],goal=[Math.round(x/cell),Math.round(y/cell)];if(!walkable(goal[0]*cell,goal[1]*cell)){toast('這裡不能直接通過，請點可通行的地面。');return;}const key=(a,b)=>`${a},${b}`,queue=[start],seen=new Map([[key(...start),null]]);let found=null;for(let i=0;i<queue.length;i++){const [a,b]=queue[i];if(a===goal[0]&&b===goal[1]){found=[a,b];break;}for(const [dx,dy]of [[1,0],[-1,0],[0,1],[0,-1]]){const n=[a+dx,b+dy],k=key(...n);if(!seen.has(k)&&walkable(n[0]*cell,n[1]*cell)){seen.set(k,[a,b]);queue.push(n);}}}if(found){const steps=[];for(let n=found;seen.get(key(...n));n=seen.get(key(...n)))steps.push({x:n[0]*cell,y:n[1]*cell});path=steps.reverse();autoTarget=target;if(!path.length&&target)target.action();}else toast('找不到可通行路線，請換個位置。');}
 canvas.addEventListener('pointerdown',e=>{if(dialog.open||!active||state.ended||stick.pointerId!==null)return;canvas.focus({preventScroll:true});const r=canvas.getBoundingClientRect(),cam=camera(),x=((e.clientX-r.left)*canvas.width/r.width-cam.x)/cam.zoom,y=((e.clientY-r.top)*canvas.height/r.height-cam.y)/cam.zoom,target=spots().find(p=>Math.abs(x-p.x)<65&&y>=p.y-24&&y<=p.y+54);navigate(target?target.x:x,target?target.y:y,target);});
-function interact(){if(dialog.open||!active)return;if(isMilitaryChapter()&&['bunker','cover'].includes(state.stage)){const current=spots().find(p=>p.id===militaryTask(state).id);current?.action();return;}if(state.ended){finish();return;}if(nearest)nearest.action();else toast('走近發光標記，再按互動。');}
+function interact(){if(dialog.open||!active)return;if(stationaryChapter()){const current=spots().find(p=>p.id===(isExpandedChapter()?expandedTask(state)?.id:militaryTask(state).id));current?.action();return;}if(state.ended){finish();return;}if(nearest)nearest.action();else toast('走近發光標記，再按互動。');}
 $('#interact').onclick=interact;$('#notebook').onclick=review;$('#help').onclick=help;
 $('#restart').onclick=()=>{open('<h2 id="dialog-title">重新開始今天的故事？</h2><p>目前的存檔將被新的一局取代。</p><div class="dialog-actions"><button id="cancel" class="choice">繼續這一局</button><button id="new" class="primary">重新選擇路線</button></div>');bind('#cancel',close);bind('#new',welcome);};
 const directions={ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1],ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0]};
 window.addEventListener('keydown',e=>{if(dialog.open)return;const k=e.key.length===1?e.key.toLowerCase():e.key;if(directions[k]){e.preventDefault();resetJoystick();keys.add(k);path=[];autoTarget=null;}if(['e',' '].includes(k)){e.preventDefault();if(!e.repeat)interact();}});window.addEventListener('keyup',e=>keys.delete(e.key.length===1?e.key.toLowerCase():e.key));window.addEventListener('blur',()=>{resetJoystick();keys.clear();save();});document.addEventListener('visibilitychange',()=>{if(document.hidden){resetJoystick();keys.clear();save();}});dialog.addEventListener('cancel',e=>{e.preventDefault();toast('請用對話中的按鈕繼續。');});
-function movementLocked(){return !active||dialog.open||state.ended||!!(isMilitaryChapter()&&['bunker','cover'].includes(state.stage));}
+function movementLocked(){return !active||dialog.open||state.ended||!!(stationaryChapter());}
 function resetJoystick(){
  const pointer=stick.pointerId;stick.pointerId=null;stick.x=0;stick.y=0;
  joystickThumb.style.transform='translate3d(0px,0px,0)';joystickEl.classList.remove('active');
@@ -606,14 +770,67 @@ function text(str,x,y,size=15,color='#47674f',align='center'){ctx.font=`${size}p
 function tree(x,y){box(x-5,y+9,10,27,'#9f9872',3);ctx.fillStyle='#a7bd85';for(const [dx,dy,r]of [[-15,0,22],[13,0,25],[0,-18,25]]){ctx.beginPath();ctx.arc(x+dx,y+dy,r,0,7);ctx.fill();}ctx.fillStyle='#bed09b';ctx.beginPath();ctx.arc(x-8,y-22,14,0,7);ctx.fill();}
 function building(x,y,w,h,color,label){box(x+6,y+8,w,h,'#a7b69b44');box(x,y,w,h,color);box(x-5,y-9,w+10,28,'#749286',6);for(let i=0;i<Math.floor(w/70);i++)box(x+20+i*70,y+45,32,36,'#ecf2dd',4);text(label,x+w/2,y+h-22,18,'#365d4e');}
 function person(x,y,color='#db945b',player=false){ctx.fillStyle='#244e4125';ctx.beginPath();ctx.ellipse(x,y+16,16,6,0,0,7);ctx.fill();box(x-10,y-4,20,24,color,6);const step=player&&!dialog.open&&(path.length||keys.size||stick.x||stick.y)?Math.sin(last/100)*3:0;box(x-10,y+12+step,7,11,'#385e51',2);box(x+3,y+12-step,7,11,'#385e51',2);ctx.fillStyle='#eac7a0';ctx.beginPath();ctx.arc(x,y-13,11,0,7);ctx.fill();ctx.fillStyle='#4d5144';ctx.beginPath();ctx.arc(x,y-17,11,Math.PI,Math.PI*2);ctx.fill();if(player){box(x-15,y-1,7,17,'#54755a',3);text('你',x,y-34,11,'#315e49');}}
-function draw(t){ctx.clearRect(0,0,canvas.width,canvas.height);box(0,0,canvas.width,canvas.height,'#dfe6d4',0);const cam=camera();ctx.save();ctx.translate(cam.x,cam.y);ctx.scale(cam.zoom,cam.zoom);const street=state.stage==='street',shelter=['shelter','bunker','cover'].includes(state.stage)&&!(isMilitaryChapter()&&state.stage==='shelter'&&state.chapter.scenario==='stay');box(0,0,960,600,street?'#e4ead7':'#eae6d5',0);if(street){box(20,245,920,170,'#d1d8c4');box(350,55,110,510,'#d1d8c4');ctx.setLineDash([16,18]);ctx.strokeStyle='#eef1e5';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(30,330);ctx.lineTo(920,330);ctx.stroke();ctx.setLineDash([]);building(60,75,260,155,'#dfd0b4','我們的家');building(610,75,280,150,'#cbd9c5','社區地下避難空間');building(600,470,290,80,'#e3d6b5',state.route==='military'?'社區救濟站':'社區收容處');box(65,475,220,75,'#c5d6ad');tree(120,490);tree(245,505);tree(535,130);tree(530,465);tree(900,400);box(470,235,100,125,'#c0c2ab');for(let y=250;y<350;y+=25){box(470,y,100,10,'#d6ae69',0);}text('禁止通行',520,302,14,'#755d3d');text('安全步道 ↓',520,395,13,'#738565');box(375,100,130,40,'#b9cc9c');text('內陸高處 ↑',440,126,14,'#4e6d43');if(isMilitaryChapter()){box(610,250,280,110,'#ba9e8055',6);for(let x=625;x<880;x+=40){box(x,265,16,10,'#aa9377',2);}text('遠處疑似軍事活動',750,315,15,'#795d46');text('勿靠近圍觀 · 依指引遠離',750,343,12,'#795d46');}}else{for(let y=65;y<600;y+=70){ctx.strokeStyle='#dcd9c7';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(30,y);ctx.lineTo(930,y);ctx.stroke();}box(28,52,904,12,'#a7b8a3',2);box(28,52,12,510,'#a7b8a3',2);box(920,52,12,510,'#a7b8a3',2);if(shelter){for(const o of obstacles()){box(o.x+4,o.y+5,o.w,o.h,'#385d4120');box(o.x,o.y,o.w,o.h,'#b8cbb2');box(o.x+10,o.y+12,o.w-20,28,'#edf0d9');}text(state.stage==='cover'?'暫時掩蔽 · 等待可信通行指引':state.stage==='bunker'?'防空警報中 · 依現場引導':state.route==='air'?'遠離窗戶 · 依現場引導':state.route==='tsunami'?'高處等待 · 勿返回海岸':!route().street?'在家安頓 · 留意可靠資訊':'依序登記 · 告知照護需求',480,90,16);person(265,285,'#88a59d');person(300,300,'#c8ac72');person(690,280,'#8cae8c');}else{box(75,105,135,112,'#c5d3b9');box(84,115,117,33,'#e3e7ce');box(84,158,117,38,'#e3e7ce');text('玄關收納',142,134,12);box(250,95,110,70,'#baac88');for(let x=267;x<350;x+=25)box(x,107,16,28,'#e3d6b5',3);box(410,245,200,125,'#d9caa4');box(430,265,160,85,'#bb9671');box(438,273,144,65,'#d8b88c');box(680,95,180,70,'#aabfab');box(690,105,160,44,'#dfe7d1');box(80,440,180,85,'#91aa94');box(90,450,70,55,'#b8c9ac');box(170,450,75,55,'#b8c9ac');box(650,400,85,110,'#c6b79b');box(385,530,130,30,'#9eae92');text('玄關 / 樓梯',450,552,12);tree(890,110);person(500,410,'#91aaa0');person(540,420,'#d8b778');person(820,480,'#b5a3ae');}text(shelter?'照顧彼此，也留意可靠資訊。':'從日常的一小步開始。',480,580,12,'#8d9682');}
+function draw(t){ctx.clearRect(0,0,canvas.width,canvas.height);box(0,0,canvas.width,canvas.height,'#dfe6d4',0);const cam=camera();ctx.save();ctx.translate(cam.x,cam.y);ctx.scale(cam.zoom,cam.zoom);const street=state.stage==='street',shelter=['shelter','bunker','cover'].includes(state.stage)&&!homeInterior();box(0,0,960,600,street?'#e4ead7':'#eae6d5',0);if(street){box(20,245,920,170,'#d1d8c4');box(350,55,110,510,'#d1d8c4');ctx.setLineDash([16,18]);ctx.strokeStyle='#eef1e5';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(30,330);ctx.lineTo(920,330);ctx.stroke();ctx.setLineDash([]);building(60,75,260,155,'#dfd0b4','我們的家');building(610,75,280,150,'#cbd9c5','社區地下避難空間');building(600,470,290,80,'#e3d6b5',state.route==='military'?'社區救濟站':'社區收容處');box(65,475,220,75,'#c5d6ad');tree(120,490);tree(245,505);tree(535,130);tree(530,465);tree(900,400);box(470,235,100,125,'#c0c2ab');for(let y=250;y<350;y+=25){box(470,y,100,10,'#d6ae69',0);}text('禁止通行',520,302,14,'#755d3d');text('安全步道 ↓',520,395,13,'#738565');box(375,100,130,40,'#b9cc9c');text('內陸高處 ↑',440,126,14,'#4e6d43');if(isMilitaryChapter()){box(610,250,280,110,'#ba9e8055',6);for(let x=625;x<880;x+=40){box(x,265,16,10,'#aa9377',2);}text('遠處疑似軍事活動',750,315,15,'#795d46');text('勿靠近圍觀 · 依指引遠離',750,343,12,'#795d46');}}else{for(let y=65;y<600;y+=70){ctx.strokeStyle='#dcd9c7';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(30,y);ctx.lineTo(930,y);ctx.stroke();}box(28,52,904,12,'#a7b8a3',2);box(28,52,12,510,'#a7b8a3',2);box(920,52,12,510,'#a7b8a3',2);if(shelter){for(const o of obstacles()){box(o.x+4,o.y+5,o.w,o.h,'#385d4120');box(o.x,o.y,o.w,o.h,'#b8cbb2');box(o.x+10,o.y+12,o.w-20,28,'#edf0d9');}text(state.stage==='cover'?'暫時掩蔽 · 等待可信通行指引':state.stage==='bunker'?'防空警報中 · 依現場引導':state.route==='air'?'遠離窗戶 · 依現場引導':state.route==='tsunami'?(isExpandedChapter()&&state.done.includes('nTransfer')?'收容處 · 依後續安排安頓':'高處等待 · 勿返回海岸'):!route().street?'在家安頓 · 留意可靠資訊':'依序登記 · 告知照護需求',480,90,16);person(265,285,'#88a59d');person(300,300,'#c8ac72');person(690,280,'#8cae8c');}else{box(75,105,135,112,'#c5d3b9');box(84,115,117,33,'#e3e7ce');box(84,158,117,38,'#e3e7ce');text('玄關收納',142,134,12);box(250,95,110,70,'#baac88');for(let x=267;x<350;x+=25)box(x,107,16,28,'#e3d6b5',3);box(410,245,200,125,'#d9caa4');box(430,265,160,85,'#bb9671');box(438,273,144,65,'#d8b88c');box(680,95,180,70,'#aabfab');box(690,105,160,44,'#dfe7d1');box(80,440,180,85,'#91aa94');box(90,450,70,55,'#b8c9ac');box(170,450,75,55,'#b8c9ac');box(650,400,85,110,'#c6b79b');box(385,530,130,30,'#9eae92');text('玄關 / 樓梯',450,552,12);tree(890,110);person(500,410,'#91aaa0');person(540,420,'#d8b778');person(820,480,'#b5a3ae');}text(isExpandedChapter()&&state.stage!=='prepare'?expandedPlace():shelter?'照顧彼此，也留意可靠資訊。':'從日常的一小步開始。',480,580,12,'#8d9682');}
 if(isChapter()&&state.stage==='crisis'&&state.done.includes('quake')){const lamp=state.flags.includes('light'),bright=state.flags.includes('packedLight')||state.flags.includes('houseLight'),radius=lamp?(bright?230:125):75;const shade=ctx.createRadialGradient(state.x,state.y,20,state.x,state.y,radius);shade.addColorStop(0,'rgba(17,33,40,0.03)');shade.addColorStop(1,'rgba(17,33,40,0.72)');ctx.fillStyle=shade;ctx.fillRect(0,0,960,600);text(lamp?(bright?'手電筒已開啟':'手機暫時照明 · 留意電量'):'停電中 · 先確認照明',480,85,14,'#f4e7c3');}
 if(path.length){ctx.setLineDash([4,9]);ctx.lineWidth=3;ctx.strokeStyle='#739b7380';ctx.beginPath();ctx.moveTo(state.x,state.y);path.forEach(p=>ctx.lineTo(p.x,p.y));ctx.stroke();ctx.setLineDash([]);}
 nearest=null;let distance=65;for(const p of spots()){const done=p.id==='mRadio'?state.done.includes('mBroadcast'):p.id==='mLink'?(state.done.includes('mLinkPlan')||state.done.includes('mLinkRequest')):p.id==='qRadio'?state.done.includes('qBroadcast'):p.id==='qMeet'?(state.done.includes('qMeetPlan')||state.done.includes('qLostContact')):state.done.includes(p.id),d=Math.hypot(state.x-p.x,state.y-p.y);if(d<distance){distance=d;nearest=p;}const pulse=1+Math.sin(t/400+p.x)*.08;ctx.fillStyle=done?'#82997a30':'#fff8df55';ctx.beginPath();ctx.arc(p.x,p.y,25*pulse,0,7);ctx.fill();ctx.fillStyle=done?'#75936d':'#fbfaf0';ctx.strokeStyle=done?'#75936d':'#91aa7e';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,17,0,7);ctx.fill();ctx.stroke();text(done?'✓':p.icon,p.x,p.y+6,20,done?'#fff':'#59784c');box(p.x-61,p.y+27,122,24,'#f9fbf0ed',5);text(p.label,p.x,p.y+43,12,'#4f6d47');}if(isInteractiveChapter()&&state.done.includes(isMilitaryChapter()?'mFamily':'qFamily')&&['crisis','street'].includes(state.stage)){person(state.x-27,state.y+25,'#d2b06e');text('小晴',state.x-27,state.y-5,10,'#605d40');}
-person(state.x,state.y,'#dd955b',true);ctx.restore();const prompt=$('#interact-prompt');const stationary=isMilitaryChapter()&&['bunker','cover'].includes(state.stage);prompt.hidden=(!nearest&&!stationary)||dialog.open||!active;prompt.textContent=stationary?'保持掩蔽 · 按 E 或點標記確認下一步':nearest?`E / 點擊互動 · ${nearest.label}`:'';}
-function loop(t){const dt=Math.max(0,Math.min((t-last)/1000,.04));last=t;if(active&&!dialog.open&&!state.ended&&!(isMilitaryChapter()&&['bunker','cover'].includes(state.stage))){let dx=0,dy=0;for(const k of keys){const d=directions[k];if(d){dx+=d[0];dy+=d[1];}}if(dx||dy||stick.x||stick.y){const keyboard=Math.hypot(dx,dy);if(stick.pointerId!==null){dx=stick.x;dy=stick.y;}else if(keyboard){dx/=keyboard;dy/=keyboard;}dx*=190*dt;dy*=190*dt;if(walkable(state.x+dx,state.y))state.x+=dx;if(walkable(state.x,state.y+dy))state.y+=dy;}else if(path.length){const p=path[0],len=Math.hypot(p.x-state.x,p.y-state.y),speed=210*dt;if(len<=speed){state.x=p.x;state.y=p.y;path.shift();if(!path.length&&autoTarget){const target=autoTarget;autoTarget=null;target.action();}}else{state.x+=(p.x-state.x)/len*speed;state.y+=(p.y-state.y)/len*speed;}}}draw(t);requestAnimationFrame(loop);}
-function restoreTransition(){if(isMilitaryChapter()){restoreMilitaryTransition();return;}if(isChapter()&&state.done.includes('contact')&&!state.done.includes('qNight')){event('qNight',finish);return;}if(state.ended||state.done.includes('contact')){finish();return;}if(state.stage==='street'&&state.done.includes(route().destination)){settle();return;}if(state.stage==='crisis'){if(!state.done.includes(route().entry)){startCrisis();return;}if(!route().street||state.route==='tsunami'){afterEntry();return;}if(state.done.includes(state.route==='air'?'elevator':'exit')){toStreet();return;}}toast('歡迎回來，接著上次的小小準備。');}
+person(state.x,state.y,'#dd955b',true);ctx.restore();const prompt=$('#interact-prompt');const stationary=stationaryChapter();prompt.hidden=(!nearest&&!stationary)||dialog.open||!active;prompt.textContent=stationary?'保持掩蔽 · 按 E 或點標記確認下一步':nearest?`E / 點擊互動 · ${nearest.label}`:'';}
+function loop(t){const dt=Math.max(0,Math.min((t-last)/1000,.04));last=t;if(active&&!dialog.open&&!state.ended&&!(stationaryChapter())){let dx=0,dy=0;for(const k of keys){const d=directions[k];if(d){dx+=d[0];dy+=d[1];}}if(dx||dy||stick.x||stick.y){const keyboard=Math.hypot(dx,dy);if(stick.pointerId!==null){dx=stick.x;dy=stick.y;}else if(keyboard){dx/=keyboard;dy/=keyboard;}dx*=190*dt;dy*=190*dt;if(walkable(state.x+dx,state.y))state.x+=dx;if(walkable(state.x,state.y+dy))state.y+=dy;}else if(path.length){const p=path[0],len=Math.hypot(p.x-state.x,p.y-state.y),speed=210*dt;if(len<=speed){state.x=p.x;state.y=p.y;path.shift();if(!path.length&&autoTarget){const target=autoTarget;autoTarget=null;target.action();}}else{state.x+=(p.x-state.x)/len*speed;state.y+=(p.y-state.y)/len*speed;}}}draw(t);requestAnimationFrame(loop);}
+function restoreTransition(){if(isExpandedChapter()){if(state.stage!=='prepare')resumeExpanded();return;}if(isMilitaryChapter()){restoreMilitaryTransition();return;}if(isChapter()&&state.done.includes('contact')&&!state.done.includes('qNight')){event('qNight',finish);return;}if(state.ended||state.done.includes('contact')){finish();return;}if(state.stage==='street'&&state.done.includes(route().destination)){settle();return;}if(state.stage==='crisis'){if(!state.done.includes(route().entry)){startCrisis();return;}if(!route().street||state.route==='tsunami'){afterEntry();return;}if(state.done.includes(state.route==='air'?'elevator':'exit')){toStreet();return;}}toast('歡迎回來，接著上次的小小準備。');}
 try{const saved=restoreSavedState(localStorage.getItem(storage));if(saved){state=saved;active=true;if(!walkable(state.x,state.y)){state.x=240;state.y=360;}update();restoreTransition();}else welcome();}catch{state=initialState();welcome();}update();requestAnimationFrame(loop);setInterval(()=>{if(active)save();},2500);
 
+
+// Authored progression is derived from completed events: no unsaved callback state.
+function expandedPicker(routeId){
+ open(`<span class="pill">完整章節 · ${ROUTES[routeId].name}</span><h2 id="dialog-title">${CHAPTER_TITLES[routeId]}</h2><p>指定分支方便重玩或驗收；隨機模式也會抽到其中一條。劇情地點、警報與更新均為演練。</p><div class="choices"><button class="primary" data-variant="random">隨機開始</button>${CHAPTER_VARIANTS[routeId].map((name,i)=>`<button class="choice" data-variant="${i}">${name}</button>`).join('')}</div><button class="quiet" id="picker-back">返回章節選單</button>`);
+ dialog.querySelectorAll('[data-variant]').forEach(button=>button.onclick=()=>{state=initialState(routeId);if(button.dataset.variant!=='random')state.chapter.variant=Number(button.dataset.variant);active=true;close();update();save();});
+ bind('#picker-back',welcome);
+}
+function expandedPlace(){
+ if(state.stage==='prepare')return '我們的家 · 平時準備';
+ if(state.stage==='street')return state.route==='tsunami'?'依指引前進 · 遠離海岸':state.route==='typhoon'?'風雨前 · 已確認撤離路線':'就近避難 · 已確認通道';
+ if(state.route==='cyber')return '家中模擬資安練習 · 不輸入真實資料';
+ if(state.route==='tsunami'&&state.stage==='shelter')return state.done.includes('nTransfer')?'社區收容處 · 後續安置':'內陸高地 · 等待可靠安排';
+ if(state.route==='typhoon'&&state.stage==='shelter')return state.chapter.variant?'社區收容處 · 依指示安頓':'家中安全處 · 持續留意更新';
+ if(state.route==='air'&&state.stage==='shelter')return '警報已解除 · 依人員安排原處安頓';
+ if(state.stage==='bunker')return '室內防空空間 · 等待正式解除';
+ return '風雨與警報前後 · 依當前指引行動';
+}
+function expandedMission(){
+ if(state.ended)return '本章完成 · 回顧每個選擇與家人的後日談。';
+ if(state.stage==='prepare')return `平時準備 ${prep.filter(id=>state.done.includes(id)).length}/5 · 整理背包與家庭約定，也可帶著目前準備開始。`;
+ const task=expandedTask(state),steps=expandedSteps(state),completed=steps.filter(p=>state.done.includes(p.id)).length;return task?`${expandedCode(state)} · ${completed}/${steps.length} · ${task.label}${expandedLocked(state)?' · 保持掩蔽，按互動繼續':''}`:'完成家庭小結。';
+}
+function resumeExpanded(){
+ if(state.ended){finish();return;}
+ const task=expandedTask(state);
+ if(!task){finish();return;}
+ if(state.stage!==task.stage){state.stage=task.stage;state.x=task.stage==='street'?100:460;state.y=task.stage==='street'?330:420;path=[];autoTarget=null;resetJoystick();}
+ update();save();
+ if(task.id===route().entry&&!dialog.open)event(task.id,resumeExpanded);
+}
+function expandedSpots(){
+ const steps=expandedSteps(state),current=steps.findIndex(p=>!state.done.includes(p.id));
+ if(current<0)return [];
+ // Only the current contiguous scene is exposed; returning scenes are separate phases.
+ let first=current,last=current;
+ while(first>0&&steps[first-1].stage===state.stage)first--;
+ while(last+1<steps.length&&steps[last+1].stage===state.stage)last++;
+ const visible=expandedLocked(state)?[steps[current]]:steps.slice(first,last+1);
+ const positions=state.stage==='crisis'?[[140,290],[290,210],[510,390],[770,210],[800,460],[450,500]]:state.stage==='shelter'?[[280,300],[770,300],[480,230],[340,420],[770,420],[480,510]]:null;
+ return visible.map((p,i)=>({...p,...(positions?{x:positions[i][0],y:positions[i][1]}:{}),icon:p.id===steps[current].id?'✦':'○',action:()=>{
+  if(state.done.includes(p.id)){toast('這件事已記錄在行動簿裡。');return;}
+  if(expandedTask(state)?.id!==p.id){toast(expandedMission());return;}
+  if(p.id==='cInspect'){openEvidence();return;}
+  event(p.id,resumeExpanded);
+ }}));
+}
+function openEvidence(){
+ const cards={sender:['寄件來源','顯示名稱是「帳號中心」，但寄件來源陌生；不能只看名稱或標誌。'],date:['日期與急迫語氣','訊息寫著「今天到期、立即處理」。新日期與催促都不能證明真實性。'],request:['要求做什麼','要求從陌生連結交出密碼與驗證碼。此處不提供真連結，也不收集資料。']};
+ const seen=state.chapter.evidence;
+ open(`<span class="pill">物件互動 · 模擬訊息檢視器</span><h2 id="dialog-title">先看證據，再做決定。</h2><p>逐一查看寄件來源、日期與要求。這是本機模擬介面，不會開啟訊息中的網站。</p><div class="choices">${Object.entries(cards).map(([id,[title,body]])=>`<button class="choice" data-evidence="${id}" aria-pressed="${seen.includes(id)}">${seen.includes(id)?'✓ ':''}${title}${seen.includes(id)?`<small>${body}</small>`:''}</button>`).join('')}</div><div class="dialog-actions"><button class="primary" id="evidence-decide" ${seen.length===3?'':'disabled'}>線索看完，做出判斷 →</button><button class="choice" id="evidence-back">先回地圖</button></div>`);
+ dialog.querySelectorAll('[data-evidence]').forEach(button=>button.onclick=()=>{if(!seen.includes(button.dataset.evidence))seen.push(button.dataset.evidence);save();openEvidence();});
+ bind('#evidence-back',close);bind('#evidence-decide',()=>{if(seen.length===3)event('cInspect',resumeExpanded);});
+}
 
 })();</script></body></html>
